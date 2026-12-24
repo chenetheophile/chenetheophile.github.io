@@ -36,21 +36,28 @@ export function validateEndDate(start: YearMonth, end?: IsoDate): string | null 
 }
 
 /**
- * Validates that a new envelope name is not already used by another envelope.
- * Comparison is case-insensitive and trims whitespace.
- * Pass `selfId` when editing an existing envelope to exclude it from the check.
- * Returns null if valid, an error message if the name is a duplicate.
+ * Validates that a new envelope name is not already used by another non-terminated envelope.
  *
- * Requirements: 5.2
+ * A conflict exists when another envelope (with id !== selfId):
+ * - has the same name (case-insensitive, trimmed), AND
+ * - has no endMonth, OR its endMonth >= selectedMonth
+ *
+ * This allows reusing the name of a terminated envelope.
+ *
+ * Requirements: 2.2
  */
 export function validateEnvelopeName(
   name: string,
-  others: Envelope[],
+  envelopes: Envelope[],
+  selectedMonth: YearMonth,
   selfId?: string,
 ): string | null {
   const candidate = name.trim().toLowerCase();
-  const conflict = others.some(
-    (e) => e.id !== selfId && e.name.trim().toLowerCase() === candidate,
+  const conflict = envelopes.some(
+    (e) =>
+      e.id !== selfId &&
+      e.name.trim().toLowerCase() === candidate &&
+      (e.endMonth === undefined || e.endMonth >= selectedMonth),
   );
   if (conflict) {
     return 'Cette pochette existe déjà.';

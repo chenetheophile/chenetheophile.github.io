@@ -95,6 +95,8 @@ function makeEnvelope(id: string, name: string): Envelope {
   };
 }
 
+const M = '2026-03';
+
 describe('validateEnvelopeName', () => {
   const envelopes: Envelope[] = [
     makeEnvelope('1', 'Alimentation'),
@@ -103,34 +105,40 @@ describe('validateEnvelopeName', () => {
   ];
 
   it('accepte un nom qui n\'existe pas encore', () => {
-    expect(validateEnvelopeName('Santé', envelopes)).toBeNull();
+    expect(validateEnvelopeName('Santé', envelopes, M)).toBeNull();
   });
 
   it('rejette un nom identique (même casse)', () => {
-    expect(validateEnvelopeName('Alimentation', envelopes)).not.toBeNull();
+    expect(validateEnvelopeName('Alimentation', envelopes, M)).not.toBeNull();
   });
 
   it('rejette un nom identique en casse différente', () => {
-    expect(validateEnvelopeName('alimentation', envelopes)).not.toBeNull();
-    expect(validateEnvelopeName('TRANSPORT', envelopes)).not.toBeNull();
+    expect(validateEnvelopeName('alimentation', envelopes, M)).not.toBeNull();
+    expect(validateEnvelopeName('TRANSPORT', envelopes, M)).not.toBeNull();
   });
 
   it('rejette un nom identique après trim', () => {
     // '  Loisirs  ' est stocké dans l'enveloppe 3
-    expect(validateEnvelopeName('Loisirs', envelopes)).not.toBeNull();
+    expect(validateEnvelopeName('Loisirs', envelopes, M)).not.toBeNull();
   });
 
   it('accepte le même nom quand selfId correspond (modification)', () => {
-    expect(validateEnvelopeName('Alimentation', envelopes, '1')).toBeNull();
+    expect(validateEnvelopeName('Alimentation', envelopes, M, '1')).toBeNull();
   });
 
   it('rejette quand selfId ne correspond pas à l\'enveloppe en doublon', () => {
     // On modifie l'enveloppe 2 mais veut lui donner le nom d'enveloppe 1
-    expect(validateEnvelopeName('Alimentation', envelopes, '2')).not.toBeNull();
+    expect(validateEnvelopeName('Alimentation', envelopes, M, '2')).not.toBeNull();
+  });
+
+  it('accepte un nom dont l\'enveloppe homonyme est terminée avant le mois sélectionné', () => {
+    const ended = [{ ...makeEnvelope('9', 'Vacances'), endMonth: '2026-02' }];
+    expect(validateEnvelopeName('Vacances', ended, M)).toBeNull();
+    expect(validateEnvelopeName('Vacances', ended, '2026-02')).not.toBeNull();
   });
 
   it('accepte avec une liste vide', () => {
-    expect(validateEnvelopeName('Nouvelle', [])).toBeNull();
+    expect(validateEnvelopeName('Nouvelle', [], M)).toBeNull();
   });
 });
 

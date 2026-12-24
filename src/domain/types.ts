@@ -12,21 +12,11 @@ export interface AmountVersion {
   amount: Cents;
 }
 
-export interface RecurringItem {
-  id: string;
-  kind: 'charge' | 'income';
-  label: string;
-  day: number; // 1..31
-  startMonth: YearMonth;
-  endDate?: IsoDate;
-  isSalary: boolean; // always false for a charge
-  versions: AmountVersion[]; // at least one entry, from >= startMonth
-}
-
 export interface Envelope {
   id: string; // 'unclassified' is reserved
   name: string;
   startMonth: YearMonth;
+  endMonth?: YearMonth; // last month of existence; absent until envelope is removed
   versions: AmountVersion[];
   system?: true;
 }
@@ -41,17 +31,11 @@ export interface Transaction {
   createdAt: number; // entry order (timestamp)
 }
 
-export interface MonthData {
-  openingBalance?: Cents;
-  checked: string[]; // ids of RecurringItems checked for this month
-}
-
 export interface YearGoals {
   overdraftTargets: Record<number, Cents>; // key 1..12
-  realBalances: Record<number, Cents>;
   savingsMonthly?: Cents;
   savingsAnnual?: Cents;
-  savingsReal: Record<number, Cents>;
+  savingsReal: Record<number, Cents>; // key 1..12
 }
 
 export interface Settings {
@@ -59,15 +43,15 @@ export interface Settings {
   overPct: number; // Seuil_Dépassement, default 100
   colors: { ok: string; warn: string; over: string }; // '#RRGGBB'
   historyOrder: 'asc' | 'desc'; // default 'asc'
+  initialBalance?: Cents;
+  initialMonth?: YearMonth;
 }
 
 export interface AppState {
-  schemaVersion: 1;
+  schemaVersion: 2;
   settings: Settings;
-  recurring: RecurringItem[];
   envelopes: Envelope[];
   transactions: Transaction[];
-  months: Record<YearMonth, MonthData>;
   years: Record<string, YearGoals>; // key 'YYYY'
 }
 
@@ -88,12 +72,10 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export function emptyState(): AppState {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     settings: { ...DEFAULT_SETTINGS, colors: { ...DEFAULT_SETTINGS.colors } },
-    recurring: [],
     envelopes: [],
     transactions: [],
-    months: {},
     years: {},
   };
 }

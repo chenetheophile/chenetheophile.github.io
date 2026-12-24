@@ -4,7 +4,7 @@
  * File format (Fichier_Export):
  * {
  *   "format": "budget-dashboard",
- *   "version": 1,
+ *   "version": 2,   (version 1 is still accepted on import and migrated)
  *   "exportedAt": "<ISO string>",
  *   "state": { <AppState> }
  * }
@@ -12,7 +12,9 @@
 
 import { type AppState } from '../domain/types';
 import type { IsoDate } from '../domain/types';
-import { appStateSchema } from './schema';
+import type { AppStateV1 } from '../domain/typesV1';
+import { appStateSchema, appStateV1Schema } from './schema';
+import { migrateV1 } from './migration';
 
 // ---------------------------------------------------------------------------
 // buildExport
@@ -25,7 +27,7 @@ import { appStateSchema } from './schema';
 export function buildExport(state: AppState, now: Date): string {
   const payload = {
     format: 'budget-dashboard',
-    version: 1,
+    version: 2,
     exportedAt: now.toISOString(),
     state,
   };
@@ -62,6 +64,7 @@ export function exportFileName(today: IsoDate): string {
  */
 export function parseImport(
   text: string,
+  today: IsoDate = new Date().toISOString().slice(0, 10) as IsoDate,
 ): { ok: true; state: AppState } | { ok: false; error: string } {
   // Step 1 – parse JSON
   let parsed: unknown;
@@ -86,14 +89,34 @@ export function parseImport(
   }
 
   // Step 3 – verify version
-  if (obj['version'] !== 1) {
+  const version = obj['version'];
+  if (version !== 1 && version !== 2) {
     return {
       ok: false,
       error: 'Fichier non reconnu : version non prise en charge.',
     };
   }
 
-  // Step 4 – validate state with zod schema
+  // Step 4 – validate state with the schema matching the version
+  if (version === 1) {
+    const v1 = appStateV1Schema.safeParse(obj['state']);
+    if (!v1.success) {
+      const details = v1.error.issues
+        .slice(0, 3)
+        .map((i) => i.message)
+        .join('; ');
+      return {
+        ok: false,
+        error: `Fichier non reconnu : données invalides. (${details})`,
+      };
+    }
+    try {
+      return { ok: true, state: migrateV1(v1.data as AppStateV1, today) };
+    } catch {
+      return { ok: false, error: 'Fichier non reconnu : migration impossible.' };
+    }
+  }
+
   const result = appStateSchema.safeParse(obj['state']);
   if (!result.success) {
     const details = result.error.issues

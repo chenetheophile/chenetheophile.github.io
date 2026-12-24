@@ -1,5 +1,10 @@
-import { addMonths } from './month';
-import type { Cents, YearGoals, YearMonth } from './types';
+import type { AppState, YearMonth } from './types';
+import { addMonths, monthsBetween } from './month';
+import { balancesFor } from './chain';
+import type { MonthBalances } from './chain';
+import { chartWindow, pointStatus } from './window';
+import type { TrackingPoint } from './window';
+import { monthIncome } from './summary';
 
 export type ExitProjection =
   | { kind: 'noOverdraft' }
@@ -7,93 +12,60 @@ export type ExitProjection =
   | { kind: 'date'; ym: YearMonth };
 
 /**
- * Returns an array of 12 entries (months 1..12) with the overdraft target and
- * real balance for each month. Missing values are represented as `null`.
- */
-export function overdraftSeries(
-  goals: YearGoals,
-): Array<{ month: number; target: Cents | null; real: Cents | null }> {
-  const result: Array<{ month: number; target: Cents | null; real: Cents | null }> = [];
-  for (let m = 1; m <= 12; m++) {
-    const target = goals.overdraftTargets[m] !== undefined ? goals.overdraftTargets[m] : null;
-    const real = goals.realBalances[m] !== undefined ? goals.realBalances[m] : null;
-    result.push({ month: m, target, real });
-  }
-  return result;
-}
-
-/**
- * Returns the gap (real − target) for the most recent month in the year that
- * has both a real balance and a target. Returns `null` if no such month exists.
- */
-export function latestGap(goals: YearGoals): { month: number; gap: Cents } | null {
-  let latestMonth: number | null = null;
-  let latestGapValue: Cents = 0;
-
-  for (let m = 1; m <= 12; m++) {
-    if (goals.overdraftTargets[m] !== undefined && goals.realBalances[m] !== undefined) {
-      latestMonth = m;
-      latestGapValue = goals.realBalances[m] - goals.overdraftTargets[m];
-    }
-  }
-
-  if (latestMonth === null) return null;
-  return { month: latestMonth, gap: latestGapValue };
-}
-
-/**
- * Projects when the overdraft will end based on a linear extrapolation of the
- * real balance trend across the year.
+ * Tracking points for the overdraft chart: entered target, real forecast
+ * balance from the chain, and previous month's income.
  *
- * Let R be the list of months with a real balance entered, (m₁, r₁) the first
- * and (mₙ, rₙ) the last:
- * - If rₙ >= 0 → noOverdraft
- * - Else if n < 2 or rₙ <= r₁ → notEstimable
- * - Else: k = ceil(−rₙ × (mₙ − m₁) / (rₙ − r₁)), result is addMonths(`${year}-${mₙ}`, k)
+ * Requirements: 11.2, 11.3, 11.5, 11.6
  */
-export function exitProjection(year: number, goals: YearGoals): ExitProjection {
-  // Collect months with a real balance, in ascending order
-  const months: Array<{ m: number; r: Cents }> = [];
-  for (let m = 1; m <= 12; m++) {
-    if (goals.realBalances[m] !== undefined) {
-      months.push({ m, r: goals.realBalances[m] });
-    }
+export function overdraftPoints(
+  state: AppState,
+  chain: Map<YearMonth, MonthBalances>,
+  months: YearMonth[],
+): TrackingPoint[] {
+  return months.map((ym) => {
+    const year = ym.slice(0, 4);
+    const month = Number(ym.slice(5, 7));
+    const target = state.years[year]?.overdraftTargets[month] ?? null;
+    const real = balancesFor(chain, ym)?.forecast ?? null;
+    return {
+      ym,
+      target,
+      real,
+      status: pointStatus(real, target),
+      previousIncome: monthIncome(state, addMonths(ym, -1)),
+    };
+  });
+}
+
+/**
+ * Linear projection of the overdraft exit over the 12 months ending at
+ * `selected`. k = ceil(-rn * d / (rn - r1)), computed with integers only.
+ *
+ * Requirements: 11.7, 11.8, 11.9
+ */
+export function exitProjection(
+  chain: Map<YearMonth, MonthBalances>,
+  selected: YearMonth,
+): ExitProjection {
+  const pts: Array<{ ym: YearMonth; r: number }> = [];
+  for (const ym of chartWindow(selected, 12)) {
+    const b = balancesFor(chain, ym);
+    if (b !== null) pts.push({ ym, r: b.forecast });
   }
 
-  if (months.length === 0) {
-    return { kind: 'notEstimable' };
-  }
-
-  const first = months[0];
-  const last = months[months.length - 1];
+  const last = pts[pts.length - 1];
+  if (last === undefined || last.ym !== selected) return { kind: 'notEstimable' };
 
   const rn = last.r;
-  const r1 = first.r;
-  const mn = last.m;
-  const m1 = first.m;
+  if (rn >= 0) return { kind: 'noOverdraft' };
 
-  // If the latest real balance is non-negative: no overdraft
-  if (rn >= 0) {
-    return { kind: 'noOverdraft' };
-  }
+  const first = pts[0];
+  if (pts.length < 2 || rn <= first.r) return { kind: 'notEstimable' };
 
-  // Not enough data or non-improving trend
-  const n = months.length;
-  if (n < 2 || rn <= r1) {
-    return { kind: 'notEstimable' };
-  }
-
-  // k = ceil(−rₙ × (mₙ − m₁) / (rₙ − r₁)), computed with integers to avoid rounding errors
-  // rₙ < 0, rₙ > r₁ so (rₙ − r₁) > 0 and −rₙ > 0, meaning k > 0
-  const numerator = -rn * (mn - m1);   // positive integer (rn < 0)
-  const denominator = rn - r1;         // positive (rn > r1)
-
-  // Integer ceiling: ceil(a / b) = floor((a + b - 1) / b) when a, b > 0
-  const k = Math.floor((numerator + denominator - 1) / denominator);
-
-  // Build the YearMonth for mₙ in the given year, then add k months
-  const lastMonthStr = `${String(year).padStart(4, '0')}-${String(mn).padStart(2, '0')}` as YearMonth;
-  const ym = addMonths(lastMonthStr, k);
-
-  return { kind: 'date', ym };
+  const d = monthsBetween(first.ym, last.ym);
+  const num = -rn * d;
+  const den = rn - first.r;
+  // num >= 0, den > 0: integer ceiling
+  const k = Math.floor((num + den - 1) / den);
+  return { kind: 'date', ym: addMonths(selected, k) };
 }

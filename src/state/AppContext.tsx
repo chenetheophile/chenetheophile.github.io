@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 /**
  * AppContext — central React state provider.
  *
@@ -18,7 +19,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { AppState, Cents, IsoDate, YearMonth } from '../domain/types';
+import type { AppState, IsoDate, YearMonth } from '../domain/types';
 import { monthOf } from '../domain/month';
 import { today as defaultToday } from './clock';
 import { loadState, saveState } from './persistence';
@@ -28,18 +29,10 @@ import type { Action } from './actions';
 // Domain selectors (imported statically for ESM compatibility)
 import { computeMonthSummary } from '../domain/summary';
 import { monthEnvelopes } from '../domain/envelopes';
-import { computeBalances } from '../domain/balance';
+import { computeBalanceChain, balancesFor, type MonthBalances } from '../domain/chain';
 import { monthTransactions } from '../domain/history';
 import { breakdownSegments } from '../domain/breakdown';
-import { nextSalary, dailyBudget } from '../domain/daily';
-import { overdraftSeries, latestGap, exitProjection } from '../domain/overdraft';
-import {
-  effectiveAnnualTarget,
-  savingsTargets,
-  savingsRealCumulative,
-  savingsProgress,
-} from '../domain/savings';
-import { activeRecurring } from '../domain/recurring';
+import { dailyBudget } from '../domain/daily';
 
 // ---------------------------------------------------------------------------
 // IdGen (production)
@@ -185,15 +178,6 @@ export function useEnvelopes() {
   );
 }
 
-/** Returns opening, actual and forecast balances for the selected month. */
-export function useBalances() {
-  const { state, selectedMonth } = useAppContext();
-  return useMemo(
-    () => computeBalances(state, selectedMonth),
-    [state, selectedMonth],
-  );
-}
-
 /** Returns the transactions for the selected month in settings order. */
 export function useMonthTransactions() {
   const { state, selectedMonth } = useAppContext();
@@ -224,58 +208,19 @@ export function useDailyBudget() {
   const { state, selectedMonth, today } = useAppContext();
   return useMemo(() => {
     const summary = computeMonthSummary(state, selectedMonth);
-    const salary = nextSalary(state, today);
-    return dailyBudget(summary.remaining, today, salary);
+    return dailyBudget(summary.remaining, today);
   }, [state, selectedMonth, today]);
 }
 
-/** Returns overdraft series, latest gap and exit projection for a given year. */
-export function useOverdraft(year: number) {
-  const { state } = useAppContext();
-  return useMemo(() => {
-    const goals = state.years[String(year)];
-    if (!goals) {
-      return {
-        series: [] as ReturnType<typeof overdraftSeries>,
-        latestGap: null as ReturnType<typeof latestGap>,
-        projection: { kind: 'notEstimable' as const } as ReturnType<typeof exitProjection>,
-      };
-    }
-    return {
-      series: overdraftSeries(goals),
-      latestGap: latestGap(goals),
-      projection: exitProjection(year, goals),
-    };
-  }, [state, year]);
-}
-
-/** Returns savings targets, cumulative real series and progress for a given year. */
-export function useSavings(year: number) {
-  const { state } = useAppContext();
-  return useMemo(() => {
-    const goals = state.years[String(year)];
-    if (!goals) {
-      return {
-        annualTarget: undefined as Cents | undefined,
-        targets: null as ReturnType<typeof savingsTargets>,
-        realCumulative: Array(12).fill(null) as Array<Cents | null>,
-        progress: null as ReturnType<typeof savingsProgress>,
-      };
-    }
-    return {
-      annualTarget: effectiveAnnualTarget(goals),
-      targets: savingsTargets(goals),
-      realCumulative: savingsRealCumulative(goals),
-      progress: savingsProgress(goals),
-    };
-  }, [state, year]);
-}
-
-/** Returns active recurring items (charges or incomes) for the selected month. */
-export function useActiveRecurring(kind: 'charge' | 'income') {
+/** Returns the balance chain from initialMonth to the selected month (memoised). */
+export function useBalanceChain(): Map<YearMonth, MonthBalances> {
   const { state, selectedMonth } = useAppContext();
-  return useMemo(
-    () => activeRecurring(state, selectedMonth, kind),
-    [state, selectedMonth, kind],
-  );
+  return useMemo(() => computeBalanceChain(state, selectedMonth), [state, selectedMonth]);
+}
+
+/** Returns the balances of the selected month, or null when not available. */
+export function useSelectedMonthBalances(): MonthBalances | null {
+  const { selectedMonth } = useAppContext();
+  const chain = useBalanceChain();
+  return balancesFor(chain, selectedMonth);
 }

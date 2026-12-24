@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 /**
  * Affiche un montant en centimes au format monétaire français (€).
  * Passe en rouge si la valeur est négative (exigence 9.6).

@@ -1,9 +1,20 @@
 import { DEFAULT_SETTINGS } from './types';
-import type { Settings } from './types';
+import type { Cents, Settings, YearMonth } from './types';
 
 // Re-export so consumers can import from a single module.
 export { DEFAULT_SETTINGS };
 export type { Settings };
+
+/**
+ * The subset of Settings fields that are reset by settings/reset.
+ * Does NOT include initialBalance or initialMonth (requirement 15.9).
+ */
+export const DEFAULT_DISPLAY_SETTINGS = {
+  alertPct: DEFAULT_SETTINGS.alertPct,
+  overPct: DEFAULT_SETTINGS.overPct,
+  colors: { ...DEFAULT_SETTINGS.colors },
+  historyOrder: DEFAULT_SETTINGS.historyOrder,
+} as const;
 
 /**
  * Validates the alert and over-budget threshold percentages.
@@ -26,6 +37,27 @@ export function validateThresholds(alertPct: number, overPct: number): string | 
   }
   if (alertPct >= overPct) {
     return 'Le seuil d\'alerte doit être strictement inférieur au seuil de dépassement.';
+  }
+  return null;
+}
+
+/**
+ * Validates the pair (initialBalance, initialMonth).
+ * Both must be set together or both absent.
+ * If initialBalance is set but initialMonth is absent (or vice versa),
+ * returns an error message.
+ * Returns null when valid.
+ *
+ * Requirements: 15.7
+ */
+export function validateInitialPair(
+  balance: Cents | undefined,
+  month: YearMonth | undefined,
+): string | null {
+  const hasBalance = balance !== undefined;
+  const hasMonth = month !== undefined;
+  if (hasBalance !== hasMonth) {
+    return 'Renseignez le solde et le mois ensemble.';
   }
   return null;
 }

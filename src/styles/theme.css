@@ -1097,3 +1097,53 @@ label:not([class]) {
   margin: 2px 0;
   font-variant-numeric: tabular-nums;
 }
+
+/* ---- EnvelopeCard rate label ------------------------------- */
+.envelope-card__rate {
+  text-align: right;
+  font-weight: 700;
+  font-size: 0.875rem;
+  margin-bottom: 4px;
+}
+.envelope-card__rate--ok   { color: var(--status-ok); }
+.envelope-card__rate--warn { color: var(--status-warn); }
+.envelope-card__rate--over { color: var(--status-over); }
+
+/* ---- Suivi : onglets de période et graphique ---------------- */
+:root {
+  --color-met: #3DBE8B;
+  --color-missed: #E5484D;
+  --accent: #2BB5A8;
+  --bar-income: #B9B2F5;
+  --bar-income-selected: #6C63E8;
+}
+.period-tabs { display: flex; gap: 8px; }
+.period-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--touch-min);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #efecf3;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.period-tab--active { background: var(--accent); color: #fff; }
+.tracking-chart { width: 100%; max-width: 100%; overflow: hidden; }
+.tracking-tooltip {
+  background: var(--bg-card);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.tracking-values { display: grid; margin-top: 4px; }
+.tracking-values__col { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.tracking-values__month { font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: var(--text-secondary); }
+.tracking-values__col--selected .tracking-values__month { color: var(--text-primary); }
+.tracking-values__value { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }

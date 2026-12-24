@@ -1,6 +1,7 @@
-import type { AppState, Envelope, YearGoals } from '../domain/types';
+import type { AppState, Cents, Envelope, YearGoals, YearMonth } from '../domain/types';
 import { DEFAULT_SETTINGS } from '../domain/types';
-import { setAmountFrom } from '../domain/recurring';
+import { addMonths, monthIndex, monthOf, yearOf } from '../domain/month';
+import { setAmountFrom } from '../domain/versions';
 import type { Action } from './actions';
 
 // ---------------------------------------------------------------------------
@@ -36,7 +37,6 @@ const UNCLASSIFIED_ENVELOPE: Envelope = {
 function emptyYearGoals(): YearGoals {
   return {
     overdraftTargets: {},
-    realBalances: {},
     savingsReal: {},
   };
 }
@@ -45,84 +45,30 @@ function getOrCreateYear(state: AppState, year: number): YearGoals {
   return state.years[String(year)] ?? emptyYearGoals();
 }
 
+function setMonthValue(
+  record: Record<number, Cents>,
+  month: number,
+  value: Cents | undefined,
+): Record<number, Cents> {
+  const next = { ...record };
+  if (value === undefined) {
+    delete next[month];
+  } else {
+    next[month] = value;
+  }
+  return next;
+}
+
 // ---------------------------------------------------------------------------
 // appReducer
 // ---------------------------------------------------------------------------
 
 /**
  * Pure reducer for AppState.
- * Validation is not performed here — forms handle that before dispatching.
- *
- * Requirements: 2.1, 2.3, 2.4, 2.5, 3.1, 3.4, 3.5, 3.6, 4.3, 4.4,
- *               5.1, 5.4, 5.5, 5.6, 7.4, 8.4, 8.5, 8.6, 10.1,
- *               13.1, 14.1, 14.4, 18.2, 18.4, 18.5, 18.6
+ * Validation is not performed here; forms handle that before dispatching.
  */
 export function appReducer(state: AppState, action: Action, gen: IdGen): AppState {
   switch (action.type) {
-
-    // -----------------------------------------------------------------------
-    // Recurring items
-    // -----------------------------------------------------------------------
-
-    case 'recurring/add': {
-      const id = gen.newId();
-      const { item, amount } = action;
-      // Build the initial version list: one entry at startMonth with the given amount
-      const newItem = {
-        ...item,
-        id,
-        versions: [{ from: item.startMonth, amount }],
-      };
-      return { ...state, recurring: [...state.recurring, newItem] };
-    }
-
-    case 'recurring/update': {
-      return {
-        ...state,
-        recurring: state.recurring.map((r) =>
-          r.id === action.id ? { ...r, ...action.patch } : r,
-        ),
-      };
-    }
-
-    case 'recurring/setAmount': {
-      return {
-        ...state,
-        recurring: state.recurring.map((r) =>
-          r.id === action.id
-            ? { ...r, versions: setAmountFrom(r.versions, action.from, action.amount) }
-            : r,
-        ),
-      };
-    }
-
-    case 'recurring/remove': {
-      return {
-        ...state,
-        recurring: state.recurring.filter((r) => r.id !== action.id),
-      };
-    }
-
-    case 'recurring/toggleChecked': {
-      const { id, ym } = action;
-      const existing = state.months[ym];
-      const checked = existing?.checked ?? [];
-      const isChecked = checked.includes(id);
-      const newChecked = isChecked
-        ? checked.filter((c) => c !== id)
-        : [...checked, id];
-      return {
-        ...state,
-        months: {
-          ...state.months,
-          [ym]: {
-            ...existing,
-            checked: newChecked,
-          },
-        },
-      };
-    }
-
     // -----------------------------------------------------------------------
     // Envelopes
     // -----------------------------------------------------------------------
@@ -130,7 +76,7 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
     case 'envelope/add': {
       const id = gen.newId();
       const { name, startMonth, budget } = action;
-      const newEnvelope: import('../domain/types').Envelope = {
+      const newEnvelope: Envelope = {
         id,
         name,
         startMonth,
@@ -160,22 +106,32 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
     }
 
     case 'envelope/remove': {
-      const { id } = action;
-      // Check whether any expense transactions reference this envelope
-      const hasExpenses = state.transactions.some(
-        (tx) => tx.type === 'expense' && tx.envelopeId === id,
-      );
+      const { id, from } = action;
+      const target = state.envelopes.find((e) => e.id === id);
+      if (!target) return state;
 
-      // Remap all expense transactions that referenced this envelope to 'unclassified'
-      const transactions = state.transactions.map((tx) =>
-        tx.type === 'expense' && tx.envelopeId === id
-          ? { ...tx, envelopeId: 'unclassified' }
-          : tx,
-      );
+      let envelopes: Envelope[];
+      if (target.startMonth >= from) {
+        envelopes = state.envelopes.filter((e) => e.id !== id);
+      } else {
+        const candidate: YearMonth = addMonths(from, -1);
+        const endMonth =
+          target.endMonth !== undefined && target.endMonth < candidate
+            ? target.endMonth
+            : candidate;
+        envelopes = state.envelopes.map((e) => (e.id === id ? { ...e, endMonth } : e));
+      }
 
-      // Add the unclassified envelope if needed and not already present
-      let envelopes = state.envelopes.filter((e) => e.id !== id);
-      if (hasExpenses && !envelopes.some((e) => e.id === 'unclassified')) {
+      let reassigned = false;
+      const transactions = state.transactions.map((tx) => {
+        if (tx.type === 'expense' && tx.envelopeId === id && monthOf(tx.date) >= from) {
+          reassigned = true;
+          return { ...tx, envelopeId: 'unclassified' };
+        }
+        return tx;
+      });
+
+      if (reassigned && !envelopes.some((e) => e.id === 'unclassified')) {
         envelopes = [...envelopes, UNCLASSIFIED_ENVELOPE];
       }
 
@@ -212,65 +168,21 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
     }
 
     // -----------------------------------------------------------------------
-    // Month data
+    // Goals
     // -----------------------------------------------------------------------
 
-    case 'month/setOpening': {
+    case 'goals/setOverdraftTarget': {
       const { ym, value } = action;
-      const existing = state.months[ym];
-      if (value === undefined) {
-        // Remove the openingBalance field, keep the rest
-        const { openingBalance: _removed, ...rest } = existing ?? { checked: [] };
-        return {
-          ...state,
-          months: {
-            ...state.months,
-            [ym]: { ...rest },
-          },
-        };
-      }
-      return {
-        ...state,
-        months: {
-          ...state.months,
-          [ym]: {
-            ...existing,
-            checked: existing?.checked ?? [],
-            openingBalance: value,
-          },
-        },
-      };
-    }
-
-    // -----------------------------------------------------------------------
-    // Year goals
-    // -----------------------------------------------------------------------
-
-    case 'year/setOverdraft': {
-      const { year, month, field, value } = action;
+      const year = yearOf(ym);
       const goals = getOrCreateYear(state, year);
-      let updated: YearGoals;
-      if (field === 'target') {
-        const overdraftTargets = { ...goals.overdraftTargets };
-        if (value === undefined) {
-          delete overdraftTargets[month];
-        } else {
-          overdraftTargets[month] = value;
-        }
-        updated = { ...goals, overdraftTargets };
-      } else {
-        const realBalances = { ...goals.realBalances };
-        if (value === undefined) {
-          delete realBalances[month];
-        } else {
-          realBalances[month] = value;
-        }
-        updated = { ...goals, realBalances };
-      }
+      const updated: YearGoals = {
+        ...goals,
+        overdraftTargets: setMonthValue(goals.overdraftTargets, monthIndex(ym), value),
+      };
       return { ...state, years: { ...state.years, [String(year)]: updated } };
     }
 
-    case 'year/setSavingsGoal': {
+    case 'goals/setSavingsGoal': {
       const { year, field, value } = action;
       const goals = getOrCreateYear(state, year);
       const updated: YearGoals =
@@ -280,16 +192,14 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
       return { ...state, years: { ...state.years, [String(year)]: updated } };
     }
 
-    case 'year/setSavingsReal': {
-      const { year, month, value } = action;
+    case 'goals/setSavingsReal': {
+      const { ym, value } = action;
+      const year = yearOf(ym);
       const goals = getOrCreateYear(state, year);
-      const savingsReal = { ...goals.savingsReal };
-      if (value === undefined) {
-        delete savingsReal[month];
-      } else {
-        savingsReal[month] = value;
-      }
-      const updated: YearGoals = { ...goals, savingsReal };
+      const updated: YearGoals = {
+        ...goals,
+        savingsReal: setMonthValue(goals.savingsReal, monthIndex(ym), value),
+      };
       return { ...state, years: { ...state.years, [String(year)]: updated } };
     }
 
@@ -305,10 +215,11 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
     }
 
     case 'settings/reset': {
-      return {
-        ...state,
-        settings: { ...DEFAULT_SETTINGS, colors: { ...DEFAULT_SETTINGS.colors } },
-      };
+      const { initialBalance, initialMonth } = state.settings;
+      const settings = { ...DEFAULT_SETTINGS, colors: { ...DEFAULT_SETTINGS.colors } };
+      if (initialBalance !== undefined) settings.initialBalance = initialBalance;
+      if (initialMonth !== undefined) settings.initialMonth = initialMonth;
+      return { ...state, settings };
     }
 
     // -----------------------------------------------------------------------
@@ -320,7 +231,6 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
     }
 
     default: {
-      // Exhaustiveness check — the cast suppresses the unused-variable lint
       void (action as never);
       return state;
     }

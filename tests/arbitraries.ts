@@ -1,7 +1,7 @@
 /**
  * Shared fast-check arbitraries for property-based tests.
  * Feature: budget-dashboard
- * Requirements: 16.5
+ * Requirements: 13.5
  */
 
 import * as fc from 'fast-check';
@@ -10,12 +10,12 @@ import type {
   AppState,
   Envelope,
   IsoDate,
-  RecurringItem,
   Settings,
   Transaction,
   YearGoals,
   YearMonth,
 } from '../src/domain/types';
+import type { AppStateV1, EnvelopeV1, MonthData, RecurringItem } from '../src/domain/typesV1';
 import { daysInMonth } from '../src/domain/month';
 
 // ---------------------------------------------------------------------------
@@ -79,7 +79,7 @@ export const arbAmountVersions: fc.Arbitrary<AmountVersion[]> = fc
   });
 
 /** Generates a non-empty label string (1–60 chars, trimmed). */
-const arbLabel: fc.Arbitrary<string> = fc
+export const arbLabel: fc.Arbitrary<string> = fc
   .string({ minLength: 1, maxLength: 60 })
   .filter((s) => s.trim().length >= 1 && s.trim().length <= 60);
 
@@ -87,62 +87,11 @@ const arbLabel: fc.Arbitrary<string> = fc
 const arbId: fc.Arbitrary<string> = fc.uuid();
 
 /**
- * Generates a valid RecurringItem.
- * - `kind` is 'charge' or 'income'
- * - `isSalary` is false when kind is 'charge'
- * - `day` is 1–31
- * - `versions` are non-empty and sorted by `from` >= `startMonth`
- */
-export const arbRecurringItem: fc.Arbitrary<RecurringItem> = arbYearMonth.chain(
-  (startMonth) =>
-    fc
-      .record({
-        id: arbId,
-        kind: fc.constantFrom('charge' as const, 'income' as const),
-        label: arbLabel,
-        day: fc.integer({ min: 1, max: 31 }),
-        startMonth: fc.constant(startMonth),
-        isSalary: fc.boolean(),
-        // versions must have from >= startMonth; generate YearMonths after startMonth
-        versions: fc
-          .uniqueArray(
-            fc
-              .record({
-                year: fc.integer({ min: 2020, max: 2035 }),
-                month: fc.integer({ min: 1, max: 12 }),
-              })
-              .map(({ year, month }) => {
-                const y = String(year).padStart(4, '0');
-                const m = String(month).padStart(2, '0');
-                return `${y}-${m}` as YearMonth;
-              })
-              .filter((ym) => ym >= startMonth),
-            { minLength: 1, maxLength: 5 },
-          )
-          .chain((froms) => {
-            const sorted = [...froms].sort();
-            return fc
-              .array(arbCents, {
-                minLength: sorted.length,
-                maxLength: sorted.length,
-              })
-              .map((amounts) =>
-                sorted.map((from, i) => ({ from, amount: amounts[i] })),
-              );
-          }),
-      })
-      .map((item) => ({
-        ...item,
-        // Charges can never be a salary
-        isSalary: item.kind === 'charge' ? false : item.isSalary,
-      })),
-);
-
-/**
- * Generates a valid Envelope.
+ * Generates a valid Envelope (v2).
  * - id is a UUID (never 'unclassified')
  * - `system` is absent (regular envelope)
  * - `versions` are non-empty and sorted by `from` >= `startMonth`
+ * - `endMonth` is optional; when present it is >= startMonth
  */
 export const arbEnvelope: fc.Arbitrary<Envelope> = arbYearMonth.chain(
   (startMonth) =>
@@ -150,19 +99,13 @@ export const arbEnvelope: fc.Arbitrary<Envelope> = arbYearMonth.chain(
       id: fc.uuid(),
       name: arbLabel,
       startMonth: fc.constant(startMonth),
+      endMonth: fc.option(
+        arbYearMonth.filter((ym) => ym >= startMonth),
+        { nil: undefined },
+      ),
       versions: fc
         .uniqueArray(
-          fc
-            .record({
-              year: fc.integer({ min: 2020, max: 2035 }),
-              month: fc.integer({ min: 1, max: 12 }),
-            })
-            .map(({ year, month }) => {
-              const y = String(year).padStart(4, '0');
-              const m = String(month).padStart(2, '0');
-              return `${y}-${m}` as YearMonth;
-            })
-            .filter((ym) => ym >= startMonth),
+          arbYearMonth.filter((ym) => ym >= startMonth),
           { minLength: 1, maxLength: 5 },
         )
         .chain((froms) => {
@@ -195,12 +138,204 @@ export const arbTransaction: fc.Arbitrary<Transaction> = fc.record({
 });
 
 /**
- * Generates a valid YearGoals.
- * - `overdraftTargets` and `realBalances` have optional entries for months 1–12
+ * Generates a valid YearGoals (v2 — no realBalances).
+ * - `overdraftTargets` has optional entries for months 1–12
  * - `savingsMonthly` and `savingsAnnual` are optional positive cent amounts
  * - `savingsReal` has optional entries for months 1–12
  */
 export const arbYearGoals: fc.Arbitrary<YearGoals> = fc
+  .record({
+    overdraftTargets: fc.dictionary(
+      fc.integer({ min: 1, max: 12 }).map(String),
+      fc.integer({ min: -10_000_000, max: 10_000_000 }),
+      { maxKeys: 12 },
+    ),
+    savingsMonthly: fc.option(arbCents, { nil: undefined }),
+    savingsAnnual: fc.option(arbCents, { nil: undefined }),
+    savingsReal: fc.dictionary(
+      fc.integer({ min: 1, max: 12 }).map(String),
+      arbCents,
+      { maxKeys: 12 },
+    ),
+  })
+  .map((g) => ({
+    // fc.dictionary produces string keys; cast them to number-keyed records
+    overdraftTargets: Object.fromEntries(
+      Object.entries(g.overdraftTargets).map(([k, v]) => [Number(k), v]),
+    ) as Record<number, number>,
+    savingsMonthly: g.savingsMonthly,
+    savingsAnnual: g.savingsAnnual,
+    savingsReal: Object.fromEntries(
+      Object.entries(g.savingsReal).map(([k, v]) => [Number(k), v]),
+    ) as Record<number, number>,
+  }));
+
+/** Generates a valid hex colour string '#RRGGBB'. */
+const arbColor: fc.Arbitrary<string> = fc
+  .integer({ min: 0, max: 0xffffff })
+  .map((n) => `#${n.toString(16).padStart(6, '0')}`);
+
+/**
+ * Generates valid Settings (v2).
+ * - `alertPct` in 1–99
+ * - `overPct` in alertPct+1 to 200 (so alertPct < overPct always)
+ * - colours are '#RRGGBB'
+ * - `historyOrder` is 'asc' or 'desc'
+ * - `initialBalance` is optional (can be negative)
+ * - `initialMonth` is optional
+ */
+export const arbSettings: fc.Arbitrary<Settings> = fc
+  .integer({ min: 1, max: 199 })
+  .chain((alertPct) =>
+    fc.record({
+      alertPct: fc.constant(alertPct),
+      overPct: fc.integer({ min: alertPct + 1, max: 200 }),
+      colors: fc.record({
+        ok: arbColor,
+        warn: arbColor,
+        over: arbColor,
+      }),
+      historyOrder: fc.constantFrom('asc' as const, 'desc' as const),
+      initialBalance: fc.option(
+        fc.integer({ min: -10_000_000, max: 10_000_000 }),
+        { nil: undefined },
+      ),
+      initialMonth: fc.option(arbYearMonth, { nil: undefined }),
+    }),
+  );
+
+// ---------------------------------------------------------------------------
+// Coherent AppState generator (v2)
+// ---------------------------------------------------------------------------
+
+/**
+ * Generates a coherent AppState (v2) where:
+ * - schemaVersion is 2
+ * - all expense transactions reference an envelope that is active at the transaction's month
+ *   (startMonth <= txMonth and endMonth >= txMonth or absent)
+ * - income transactions have no envelopeId
+ * - amounts are positive integers (Cents)
+ */
+export const arbAppState: fc.Arbitrary<AppState> = fc
+  .record({
+    settings: arbSettings,
+    envelopes: fc.array(arbEnvelope, { maxLength: 5 }),
+  })
+  .chain(({ settings, envelopes }) => {
+    // Build transactions coherently: expenses only reference envelopes active at their date's month
+    const arbCoherentTransaction: fc.Arbitrary<Transaction> = arbIsoDate.chain((date) => {
+      const ym = date.slice(0, 7) as YearMonth;
+      const activeIds = envelopes
+        .filter(
+          (e) =>
+            e.startMonth <= ym &&
+            (e.endMonth === undefined || e.endMonth >= ym),
+        )
+        .map((e) => e.id);
+
+      return fc
+        .record({
+          id: fc.uuid(),
+          type: fc.constantFrom('expense' as const, 'income' as const),
+          date: fc.constant(date),
+          amount: arbCents,
+          label: arbLabel,
+          createdAt: fc.integer({ min: 1_000_000_000_000, max: 9_999_999_999_999 }),
+        })
+        .chain((tx): fc.Arbitrary<Transaction> => {
+          if (tx.type === 'income' || activeIds.length === 0) {
+            return fc.constant({ ...tx, type: 'income' as const } as Transaction);
+          }
+          return fc
+            .constantFrom(...activeIds)
+            .map((envelopeId) => ({ ...tx, type: 'expense' as const, envelopeId } as Transaction));
+        });
+    });
+
+    return fc
+      .record({
+        transactions: fc.array(arbCoherentTransaction, { maxLength: 10 }),
+        years: fc.dictionary(
+          fc.integer({ min: 2020, max: 2035 }).map((y) => String(y)),
+          arbYearGoals,
+          { maxKeys: 4 },
+        ),
+      })
+      .map(({ transactions, years }) => ({
+        schemaVersion: 2 as const,
+        settings,
+        envelopes,
+        transactions,
+        years,
+      }));
+  });
+
+// ---------------------------------------------------------------------------
+// V1 arbitraries (for migration tests)
+// ---------------------------------------------------------------------------
+
+/**
+ * Generates a valid EnvelopeV1 (no endMonth field).
+ */
+export const arbEnvelopeV1: fc.Arbitrary<EnvelopeV1> = arbYearMonth.chain(
+  (startMonth) =>
+    fc.record({
+      id: fc.uuid(),
+      name: arbLabel,
+      startMonth: fc.constant(startMonth),
+      versions: fc
+        .uniqueArray(
+          arbYearMonth.filter((ym) => ym >= startMonth),
+          { minLength: 1, maxLength: 5 },
+        )
+        .chain((froms) => {
+          const sorted = [...froms].sort();
+          return fc
+            .array(arbCents, { minLength: sorted.length, maxLength: sorted.length })
+            .map((amounts) => sorted.map((from, i) => ({ from, amount: amounts[i] })));
+        }),
+    }),
+);
+
+/**
+ * Generates a valid RecurringItem (v1).
+ * - `kind` is 'charge' or 'income'
+ * - `isSalary` is false when kind is 'charge'
+ * - `day` is 1–31
+ * - `versions` are non-empty and sorted by `from` >= `startMonth`
+ */
+export const arbRecurringItemV1: fc.Arbitrary<RecurringItem> = arbYearMonth.chain(
+  (startMonth) =>
+    fc
+      .record({
+        id: fc.uuid(),
+        kind: fc.constantFrom('charge' as const, 'income' as const),
+        label: arbLabel,
+        day: fc.integer({ min: 1, max: 31 }),
+        startMonth: fc.constant(startMonth),
+        isSalary: fc.boolean(),
+        versions: fc
+          .uniqueArray(
+            arbYearMonth.filter((ym) => ym >= startMonth),
+            { minLength: 1, maxLength: 5 },
+          )
+          .chain((froms) => {
+            const sorted = [...froms].sort();
+            return fc
+              .array(arbCents, { minLength: sorted.length, maxLength: sorted.length })
+              .map((amounts) => sorted.map((from, i) => ({ from, amount: amounts[i] })));
+          }),
+      })
+      .map((item) => ({
+        ...item,
+        isSalary: item.kind === 'charge' ? false : item.isSalary,
+      })),
+);
+
+/**
+ * Generates a valid YearGoalsV1 (includes realBalances).
+ */
+export const arbYearGoalsV1 = fc
   .record({
     overdraftTargets: fc.dictionary(
       fc.integer({ min: 1, max: 12 }).map(String),
@@ -221,7 +356,6 @@ export const arbYearGoals: fc.Arbitrary<YearGoals> = fc
     ),
   })
   .map((g) => ({
-    // fc.dictionary produces string keys; cast them to number-keyed records
     overdraftTargets: Object.fromEntries(
       Object.entries(g.overdraftTargets).map(([k, v]) => [Number(k), v]),
     ) as Record<number, number>,
@@ -235,72 +369,41 @@ export const arbYearGoals: fc.Arbitrary<YearGoals> = fc
     ) as Record<number, number>,
   }));
 
-/** Generates a valid hex colour string '#RRGGBB'. */
-const arbColor: fc.Arbitrary<string> = fc
-  .integer({ min: 0, max: 0xffffff })
-  .map((n) => `#${n.toString(16).padStart(6, '0')}`);
-
 /**
- * Generates valid Settings.
- * - `alertPct` in 1–99
- * - `overPct` in alertPct+1 to 200 (so alertPct < overPct always)
- * - colours are '#RRGGBB'
- * - `historyOrder` is 'asc' or 'desc'
+ * Generates a coherent AppStateV1 where:
+ * - schemaVersion is 1
+ * - envelopes have no endMonth
+ * - recurring items are present
+ * - months map is present
+ * - years use YearGoalsV1 (with realBalances)
  */
-export const arbSettings: fc.Arbitrary<Settings> = fc
-  .integer({ min: 1, max: 199 })
-  .chain((alertPct) =>
-    fc.record({
-      alertPct: fc.constant(alertPct),
-      overPct: fc.integer({ min: alertPct + 1, max: 200 }),
-      colors: fc.record({
-        ok: arbColor,
-        warn: arbColor,
-        over: arbColor,
-      }),
-      historyOrder: fc.constantFrom('asc' as const, 'desc' as const),
-    }),
-  );
-
-// ---------------------------------------------------------------------------
-// Coherent AppState generator
-// ---------------------------------------------------------------------------
-
-/**
- * Generates a coherent AppState where:
- * - all expense transactions reference an existing envelope id in `envelopes`
- * - income transactions have no envelopeId
- * - amounts are positive integers (Cents)
- */
-export const arbAppState: fc.Arbitrary<AppState> = fc
+export const arbAppStateV1: fc.Arbitrary<AppStateV1> = fc
   .record({
-    settings: arbSettings,
-    recurring: fc.array(arbRecurringItem, { maxLength: 5 }),
-    envelopes: fc.array(arbEnvelope, { maxLength: 5 }),
+    // Settings v1 have no initialBalance/initialMonth.
+    settings: arbSettings.map(({ alertPct, overPct, colors, historyOrder }) => ({
+      alertPct,
+      overPct,
+      colors,
+      historyOrder,
+    })),
+    recurring: fc.array(arbRecurringItemV1, { maxLength: 5 }),
+    envelopes: fc.array(arbEnvelopeV1, { maxLength: 5 }),
   })
   .chain(({ settings, recurring, envelopes }) => {
     const envelopeIds = envelopes.map((e) => e.id);
-
-    // Build transactions that reference existing envelopes for expenses
     const arbCoherentTransaction: fc.Arbitrary<Transaction> = fc
       .record({
-        id: arbId,
+        id: fc.uuid(),
         type: fc.constantFrom('expense' as const, 'income' as const),
         date: arbIsoDate,
         amount: arbCents,
         label: arbLabel,
-        createdAt: fc.integer({
-          min: 1_000_000_000_000,
-          max: 9_999_999_999_999,
-        }),
+        createdAt: fc.integer({ min: 1_000_000_000_000, max: 9_999_999_999_999 }),
       })
       .chain((tx): fc.Arbitrary<Transaction> => {
         if (tx.type === 'income' || envelopeIds.length === 0) {
-          // Income transactions never carry an envelopeId;
-          // if there are no envelopes we also emit income-only transactions
           return fc.constant({ ...tx, type: 'income' as const } as Transaction);
         }
-        // Expense must reference one of the existing envelopes
         return fc
           .constantFrom(...envelopeIds)
           .map((envelopeId) => ({ ...tx, type: 'expense' as const, envelopeId } as Transaction));
@@ -319,10 +422,10 @@ export const arbAppState: fc.Arbitrary<AppState> = fc
             checked: fc.array(fc.uuid(), { maxLength: 3 }),
           }),
           { maxKeys: 6 },
-        ),
+        ) as fc.Arbitrary<Record<YearMonth, MonthData>>,
         years: fc.dictionary(
           fc.integer({ min: 2020, max: 2035 }).map((y) => String(y)),
-          arbYearGoals,
+          arbYearGoalsV1,
           { maxKeys: 4 },
         ),
       })

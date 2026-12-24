@@ -1,4 +1,4 @@
-/**
+﻿/**
  * App — racine de l'application budget.
  *
  * Enveloppe tout dans <AppProvider>, affiche les bandeaux d'erreur,
@@ -7,11 +7,9 @@
  *   2. KpiCards
  *   3. BreakdownChart
  *   4. EnvelopeList
- *   5. RecurringList
- *   6. History
- *   7. OverdraftSection
- *   8. SavingsSection
- *   9. PerformanceSection
+ *   5. History
+ *   6. OverdraftSection
+ *   7. SavingsSection
  *
  * Le bouton <AddButton> est flottant (position: fixed).
  * <SettingsSheet> est contrôlé par l'état local `settingsOpen`.
@@ -26,27 +24,21 @@ import { PeriodSelector } from './components/PeriodSelector'
 import { KpiCards } from './components/KpiCards'
 import { BreakdownChart } from './components/BreakdownChart'
 import { EnvelopeList } from './components/EnvelopeList'
-import { RecurringList } from './components/RecurringList'
 import { History } from './components/History'
 import { OverdraftSection } from './components/OverdraftSection'
 import { SavingsSection } from './components/SavingsSection'
-import { PerformanceSection } from './components/PerformanceSection'
 import { AddButton } from './components/AddButton'
 import { SettingsSheet } from './components/SettingsSheet'
 import { ErrorBanner } from './components/ui/ErrorBanner'
-import { yearOf } from './domain/month'
 
 // ---------------------------------------------------------------------------
 // Inner layout (uses context, so must live inside AppProvider)
 // ---------------------------------------------------------------------------
 
 function AppLayout() {
-  const { storageError, saveError, selectedMonth } = useAppContext()
+  const { storageError, saveError } = useAppContext()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [saveDismissed, setSaveDismissed] = useState(false)
-
-  // Année sélectionnée pour les sections annuelles
-  const year = yearOf(selectedMonth)
 
   return (
     <div className="app-root">
@@ -69,7 +61,7 @@ function AppLayout() {
       {/* Contenu principal */}
       <main className="app-main">
         {/* 2. Indicateurs clés — req. 9.x, 10.x, 11.x */}
-        <KpiCards />
+        <KpiCards onOpenSettings={() => setSettingsOpen(true)} />
 
         {/* 3. Répartition — req. 12.x */}
         <BreakdownChart />
@@ -77,20 +69,14 @@ function AppLayout() {
         {/* 4. Pochettes — req. 5.x, 6.x */}
         <EnvelopeList />
 
-        {/* 5. Charges fixes & Revenus récurrents — req. 2.x, 3.x, 4.x */}
-        <RecurringList />
-
-        {/* 6. Historique des transactions — req. 8.x */}
+        {/* 5. Historique des transactions — req. 8.x */}
         <History />
 
-        {/* 7. Découvert — req. 13.x */}
-        <OverdraftSection year={year} />
+        {/* 6. Découvert — req. 13.x */}
+        <OverdraftSection />
 
-        {/* 8. Épargne — req. 14.x */}
+        {/* 7. Épargne — req. 14.x */}
         <SavingsSection />
-
-        {/* 9. Performance — req. 15.x */}
-        <PerformanceSection />
       </main>
 
       {/* Bouton flottant d'ajout — req. 7.1 */}

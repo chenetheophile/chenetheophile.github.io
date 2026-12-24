@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/refs */
 /**
  * SettingsSheet — feuille modale des paramètres de l'application.
  *
@@ -17,7 +18,8 @@ import { useCallback, useRef, useState } from 'react';
 import { Sheet } from './ui/Sheet';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { useAppContext } from '../state/AppContext';
-import { validateThresholds, DEFAULT_SETTINGS } from '../domain/settings';
+import { validateThresholds, validateInitialPair, DEFAULT_SETTINGS } from '../domain/settings';
+import { parseAmount, formatInput } from '../domain/money';
 import { downloadExport, parseImport } from '../state/exportImport';
 
 // ---------------------------------------------------------------------------
@@ -62,6 +64,33 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
     setThresholdError(null);
     dispatch({ type: 'settings/update', patch: { alertPct: a, overPct: o } });
   }, [alertRaw, overRaw, dispatch]);
+
+  // --- Solde de départ ---
+  const [balanceRaw, setBalanceRaw] = useState<string>(settings.initialBalance !== undefined ? formatInput(settings.initialBalance) : '');
+  const [monthRaw, setMonthRaw] = useState<string>(settings.initialMonth ?? '');
+  const [initialError, setInitialError] = useState<string | null>(null);
+
+  const commitInitial = useCallback(() => {
+    const balTxt = balanceRaw.trim();
+    const monthTxt = monthRaw.trim();
+    let balance: number | undefined;
+    if (balTxt !== '') {
+      const r = parseAmount(balTxt, { allowNegative: true, allowZero: true });
+      if (!r.ok) {
+        setInitialError(r.error);
+        return;
+      }
+      balance = r.value;
+    }
+    const month = monthTxt !== '' ? monthTxt : undefined;
+    const pairError = validateInitialPair(balance, month);
+    if (pairError || balance === undefined || month === undefined) {
+      setInitialError('Renseignez le solde et le mois');
+      return;
+    }
+    setInitialError(null);
+    dispatch({ type: 'settings/update', patch: { initialBalance: balance, initialMonth: month } });
+  }, [balanceRaw, monthRaw, dispatch]);
 
   // --- Couleurs ---
   const handleColorChange = useCallback(
@@ -119,14 +148,14 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
         setImportError('Fichier non reconnu : impossible de lire le fichier.');
         return;
       }
-      const result = parseImport(text);
+      const result = parseImport(text, today);
       if (!result.ok) {
         setImportError(result.error);
         return;
       }
       setPendingImport(result.state);
     },
-    [],
+    [today],
   );
 
   const handleImportConfirm = useCallback(() => {
@@ -140,9 +169,6 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
   const handleImportCancel = useCallback(() => {
     setPendingImport(null);
   }, []);
-
-  // Unused today variable suppression
-  void today;
 
   // ---------------------------------------------------------------------------
   // Render
@@ -199,6 +225,21 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
             )}
           </section>
 
+          {/* ---- Solde de départ ---- */}
+          <section className="settings-section">
+            <h3 className="settings-section__title">Solde de départ</h3>
+            <div className="field">
+              <label className="field__label" htmlFor="settings-initial-balance">Montant (€)</label>
+              <input id="settings-initial-balance" className={`field__input${initialError ? ' field__input--error' : ''}`} type="text" inputMode="decimal" value={balanceRaw} onChange={(e) => { setBalanceRaw(e.target.value); setInitialError(null); }} aria-describedby={initialError ? 'settings-initial-error' : undefined} />
+            </div>
+            <div className="field">
+              <label className="field__label" htmlFor="settings-initial-month">Mois</label>
+              <input id="settings-initial-month" className={`field__input${initialError ? ' field__input--error' : ''}`} type="month" value={monthRaw} onChange={(e) => { setMonthRaw(e.target.value); setInitialError(null); }} aria-describedby={initialError ? 'settings-initial-error' : undefined} />
+            </div>
+            {initialError && <p id="settings-initial-error" className="field__error">{initialError}</p>}
+            <button type="button" className="btn btn--primary" onClick={commitInitial}>Enregistrer</button>
+          </section>
+
           {/* ---- Couleurs ---- */}
           <section className="settings-section">
             <h3 className="settings-section__title">Couleurs des statuts</h3>
@@ -253,7 +294,7 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
               className="btn btn--secondary"
               onClick={handleReset}
             >
-              Rétablir les valeurs par défaut
+              Rétablir les réglages d'affichage par défaut
             </button>
 
             <button
@@ -301,3 +342,4 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
     </>
   );
 }
+

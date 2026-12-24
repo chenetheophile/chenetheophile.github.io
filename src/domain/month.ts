@@ -88,3 +88,29 @@ export function daysBetween(from: IsoDate, to: IsoDate): number {
   );
   return Math.round((toMs - fromMs) / msPerDay);
 }
+
+/**
+ * Returns the ISO date of a recurring item in a given month.
+ * The day is clamped to the last day of the month when it doesn't exist.
+ * Example: effectiveDate(31, '2024-02') → '2024-02-29' (leap year)
+ *
+ * Requirements: 4.2
+ */
+export function effectiveDate(day: number, ym: YearMonth): IsoDate {
+  const clampedDay = Math.min(day, daysInMonth(ym));
+  const dd = String(clampedDay).padStart(2, '0');
+  return `${ym}-${dd}`;
+}
+
+/**
+ * Returns the number of months from a to b (b − a).
+ * Positive when b is after a, negative when b is before a, zero when equal.
+ * Example: monthsBetween('2024-01', '2024-04') → 3
+ */
+export function monthsBetween(a: YearMonth, b: YearMonth): number {
+  const yearA = parseInt(a.slice(0, 4), 10);
+  const monthA = parseInt(a.slice(5, 7), 10);
+  const yearB = parseInt(b.slice(0, 4), 10);
+  const monthB = parseInt(b.slice(5, 7), 10);
+  return (yearB - yearA) * 12 + (monthB - monthA);
+}

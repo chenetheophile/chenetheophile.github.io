@@ -1,102 +1,54 @@
-import type { Cents, YearGoals } from './types';
+import type { AppState, Cents, YearGoals, YearMonth } from './types';
+import { addMonths, monthIndex, yearOf } from './month';
+import { monthIncome } from './summary';
+import { pointStatus, type TrackingPoint } from './window';
 
-/**
- * Computes the effective annual savings target.
- * - Returns `savingsAnnual` if defined.
- * - Otherwise returns 12 × `savingsMonthly` if defined.
- * - Otherwise returns `undefined`.
- */
-export function effectiveAnnualTarget(goals: YearGoals): Cents | undefined {
-  if (goals.savingsAnnual !== undefined) {
-    return goals.savingsAnnual;
-  }
-  if (goals.savingsMonthly !== undefined) {
-    return 12 * goals.savingsMonthly;
-  }
+/** Annual target: `savingsAnnual`, else 12 × `savingsMonthly`, else undefined. */
+export function effectiveAnnualTarget(goals: YearGoals | undefined): Cents | undefined {
+  if (!goals) return undefined;
+  if (goals.savingsAnnual !== undefined) return goals.savingsAnnual;
+  if (goals.savingsMonthly !== undefined) return 12 * goals.savingsMonthly;
   return undefined;
 }
 
-/**
- * Returns 12 cumulative savings targets (index 0 = month 1, index 11 = month 12),
- * or `null` if no savings objective is defined.
- *
- * Month N target:
- * - N × savingsMonthly  if savingsMonthly is defined
- * - round(N × annual / 12)  otherwise
- */
-export function savingsTargets(goals: YearGoals): Cents[] | null {
-  const annual = effectiveAnnualTarget(goals);
-  if (annual === undefined) {
-    return null;
-  }
-
-  const targets: Cents[] = [];
-  for (let n = 1; n <= 12; n++) {
-    if (goals.savingsMonthly !== undefined) {
-      targets.push(n * goals.savingsMonthly);
-    } else {
-      targets.push(Math.round((n * annual) / 12));
-    }
-  }
-  return targets;
+/** Monthly target: `savingsMonthly`, else round(`savingsAnnual` / 12), else undefined. */
+export function monthlySavingsTarget(goals: YearGoals | undefined): Cents | undefined {
+  if (!goals) return undefined;
+  if (goals.savingsMonthly !== undefined) return goals.savingsMonthly;
+  if (goals.savingsAnnual !== undefined) return Math.round(goals.savingsAnnual / 12);
+  return undefined;
 }
 
-/**
- * Returns 12 entries of cumulative real savings (index 0 = month 1 … index 11 = month 12).
- * - Months before the last entered month that have no entry count as 0.
- * - Entries after the last entered month are `null`.
- * - If no month has been entered, all 12 entries are `null`.
- */
-export function savingsRealCumulative(goals: YearGoals): Array<Cents | null> {
-  // Find the highest month index (1-based) that has a real entry.
-  let lastEnteredMonth = 0;
-  for (let m = 1; m <= 12; m++) {
-    if (goals.savingsReal[m] !== undefined) {
-      lastEnteredMonth = m;
-    }
-  }
-
-  const result: Array<Cents | null> = [];
-  let cumulative = 0;
-
-  for (let m = 1; m <= 12; m++) {
-    if (m > lastEnteredMonth) {
-      result.push(null);
-    } else {
-      const monthValue = goals.savingsReal[m] ?? 0;
-      cumulative += monthValue;
-      result.push(cumulative);
-    }
-  }
-
-  return result;
+/** One tracking point per month: monthly target, real savings, status, previous month's income. */
+export function savingsPoints(state: AppState, months: YearMonth[]): TrackingPoint[] {
+  return months.map((ym) => {
+    const goals: YearGoals | undefined = state.years[String(yearOf(ym))];
+    const t = monthlySavingsTarget(goals);
+    const target = t === undefined ? null : t;
+    const r = goals?.savingsReal[monthIndex(ym)];
+    const real = r === undefined ? null : r;
+    return {
+      ym,
+      target,
+      real,
+      status: pointStatus(real, target),
+      previousIncome: monthIncome(state, addMonths(ym, -1)),
+    };
+  });
 }
 
-/**
- * Returns savings progress metrics, or `null` if no annual target is defined.
- *
- * - `cumulative`: total real savings accumulated (sum over all entered months, missing = 0)
- * - `remaining`: max(0, annual − cumulative)
- * - `pct`: round(cumulative / annual × 100), 0 if annual = 0
- * - `barPct`: clamp(pct, 0, 100)
- */
+/** Annual savings progress, or null without any target. */
 export function savingsProgress(
-  goals: YearGoals,
-): { cumulative: Cents; remaining: Cents; pct: number; barPct: number } | null {
+  goals: YearGoals | undefined,
+): { total: Cents; remaining: Cents; pct: number; barPct: number } | null {
   const annual = effectiveAnnualTarget(goals);
-  if (annual === undefined) {
-    return null;
-  }
+  if (annual === undefined || !goals) return null;
 
-  // Sum all real entries (missing months count as 0)
-  let cumulative = 0;
-  for (let m = 1; m <= 12; m++) {
-    cumulative += goals.savingsReal[m] ?? 0;
-  }
+  let total = 0;
+  for (let m = 1; m <= 12; m++) total += goals.savingsReal[m] ?? 0;
 
-  const remaining = Math.max(0, annual - cumulative);
-  const pct = annual === 0 ? 0 : Math.round((cumulative / annual) * 100);
+  const remaining = Math.max(0, annual - total);
+  const pct = annual === 0 ? 0 : Math.round((total / annual) * 100);
   const barPct = Math.min(100, Math.max(0, pct));
-
-  return { cumulative, remaining, pct, barPct };
+  return { total, remaining, pct, barPct };
 }

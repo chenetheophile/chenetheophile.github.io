@@ -1,4 +1,4 @@
-/**
+﻿/**
  * EnvelopeList – liste des pochettes du mois sélectionné.
  *
  * - Utilise useEnvelopes() pour obtenir les pochettes du mois.
@@ -17,7 +17,7 @@ import { EnvelopeForm } from './EnvelopeForm'
 import type { Envelope } from '../domain/types'
 
 export function EnvelopeList() {
-  const { state, dispatch } = useAppContext()
+  const { state, dispatch, selectedMonth } = useAppContext()
   const envelopes = useEnvelopes()
 
   const [formOpen, setFormOpen] = useState(false)
@@ -49,7 +49,7 @@ export function EnvelopeList() {
   }
 
   function handleDelete(id: string) {
-    dispatch({ type: 'envelope/remove', id })
+    dispatch({ type: 'envelope/remove', id, from: selectedMonth })
   }
 
   return (

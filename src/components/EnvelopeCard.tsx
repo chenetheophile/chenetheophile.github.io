@@ -1,4 +1,4 @@
-/**
+﻿/**
  * EnvelopeCard – carte d'une pochette budgétaire avec ses indicateurs.
  *
  * Affiche : nom, budget prévu, montant dépensé, restant, écart,
@@ -14,7 +14,19 @@ import { Money } from './ui/Money'
 import { ProgressBar } from './ui/ProgressBar'
 import { ConfirmDialog } from './ui/ConfirmDialog'
 import type { Envelope } from '../domain/types'
-import type { EnvelopeMetrics } from '../domain/envelopes'
+import { envelopeRateLabel, type EnvelopeMetrics } from '../domain/envelopes'
+import { useAppContext } from '../state/AppContext'
+
+const MONTH_NAMES = [
+  'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
+]
+
+function monthLongLabel(ym: string): string {
+  const year = ym.slice(0, 4)
+  const month = parseInt(ym.slice(5, 7), 10)
+  return `${MONTH_NAMES[month - 1]} ${year}`
+}
 
 interface EnvelopeCardProps {
   envelope: Envelope
@@ -24,6 +36,7 @@ interface EnvelopeCardProps {
 }
 
 export function EnvelopeCard({ envelope, metrics, onEdit, onDelete }: EnvelopeCardProps) {
+  const { selectedMonth } = useAppContext()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const isSystem = envelope.system === true
 
@@ -60,6 +73,11 @@ export function EnvelopeCard({ envelope, metrics, onEdit, onDelete }: EnvelopeCa
           )}
         </div>
 
+        {/* Rate label above the bar */}
+        <div className={`envelope-card__rate envelope-card__rate--${metrics.status}`}>
+          {envelopeRateLabel(metrics)}
+        </div>
+
         {/* Progress bar */}
         <ProgressBar
           pct={metrics.barPct}
@@ -92,7 +110,7 @@ export function EnvelopeCard({ envelope, metrics, onEdit, onDelete }: EnvelopeCa
       {confirmOpen && (
         <ConfirmDialog
           title="Supprimer la pochette ?"
-          message={`Les dépenses de « ${envelope.name} » seront rattachées à « Non classé ».`}
+          message={`La pochette disparaîtra à partir de ${monthLongLabel(selectedMonth)}. Les mois précédents ne changent pas. Les dépenses de ce mois et des suivants iront dans « Non classé ».`}
           confirmLabel="Supprimer"
           onConfirm={handleDeleteConfirm}
           onCancel={() => setConfirmOpen(false)}

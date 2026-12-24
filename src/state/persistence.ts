@@ -1,14 +1,18 @@
-/**
+﻿/**
  * Persistence layer for AppState using localStorage.
  *
  * Keys
  * ----
  *   budget-dashboard:v1          – the live state
  *   budget-dashboard:backup:<ts> – raw snapshot saved when the live key is corrupt
+ *   budget-dashboard:backup:v1:<ts> – raw v1 copy kept before migrating to v2
  */
 
 import { type AppState, emptyState } from '../domain/types';
-import { appStateSchema } from './schema';
+import type { AppStateV1 } from '../domain/typesV1';
+import { today } from './clock';
+import { migrateV1 } from './migration';
+import { appStateSchema, appStateV1Schema } from './schema';
 
 const STORAGE_KEY = 'budget-dashboard:v1';
 
@@ -46,6 +50,29 @@ export function deserialize(raw: string): AppState {
   return result.data as AppState;
 }
 
+/** Attempts a v1 -> v2 migration. Returns null if raw is not a valid v1 state. */
+function tryMigrateV1(raw: string): { state: AppState; error: string | null } | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const v1 = appStateV1Schema.safeParse(parsed);
+  if (!v1.success) return null;
+
+  // Keep a raw copy of the v1 data before converting.
+  try {
+    localStorage.setItem(`budget-dashboard:backup:v1:${Date.now()}`, raw);
+  } catch {
+    // Best-effort backup
+  }
+
+  const state = migrateV1(v1.data as unknown as AppStateV1, today());
+  // Save the converted state immediately.
+  const saved = saveState(state);
+  return { state, error: saved.ok ? null : saved.error };
+}
 // ---------------------------------------------------------------------------
 // loadState
 // ---------------------------------------------------------------------------
@@ -74,6 +101,9 @@ export function loadState(): { state: AppState; error: string | null } {
     const state = deserialize(raw);
     return { state, error: null };
   } catch {
+    // Not a valid v2 state: try the v1 schema and migrate.
+    const migrated = tryMigrateV1(raw);
+    if (migrated) return migrated;
     // Back up the raw data so the user can inspect it later
     const backupKey = `budget-dashboard:backup:${Date.now()}`;
     try {
@@ -111,3 +141,4 @@ export function saveState(state: AppState): { ok: true } | { ok: false; error: s
     };
   }
 }
+

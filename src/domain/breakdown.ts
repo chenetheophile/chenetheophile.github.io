@@ -20,32 +20,21 @@ export interface Segment {
  * Builds the list of breakdown segments for a pie/donut chart.
  *
  * Segments built (before filtering):
- *   1. { key: 'charges',   label: 'Charges fixes', amount: summary.fixedCharges }
- *   2. One per envelope:   { key: envelope.name,   label: envelope.name, amount: envelope.spent }
- *   3. { key: 'available', label: 'Disponible',    amount: max(0, summary.remaining) }
+ *   1. One per envelope:   { key: envelope.name,   label: envelope.name, amount: envelope.spent }
+ *   2. { key: 'available', label: 'Disponible',    amount: max(0, summary.remaining) }
  *
  * Rules:
- *   - Segments with amount === 0 are removed (requirement 12.2).
- *   - share = amount / Σ amount for each retained segment.
- *   - If the total is 0, return [] (requirement 12.5).
+ *   - Segments with amount === 0 are removed (requirement 9.2).
+ *   - share = amount / Σ amount for each retained segment (requirement 9.3).
+ *   - If the total is 0, return [] (requirement 9.5 — the UI shows the "no data" message).
  *
- * Requirements: 12.1, 12.2, 12.3, 12.5
+ * Requirements: 9.1, 9.2, 9.3, 9.5
  */
 export function breakdownSegments(
   summary: MonthSummary,
   envelopes: Array<{ name: string; spent: Cents }>,
 ): Segment[] {
-  // Build raw candidates
   const candidates: Segment[] = [];
-
-  if (summary.fixedCharges !== 0) {
-    candidates.push({
-      key: 'charges',
-      label: 'Charges fixes',
-      amount: summary.fixedCharges,
-      share: 0,
-    });
-  }
 
   for (const env of envelopes) {
     if (env.spent !== 0) {

@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 /**
  * EnvelopeForm – Sheet modale pour créer ou modifier une pochette.
  *
@@ -13,7 +14,7 @@ import { Sheet } from './ui/Sheet'
 import { useAppContext } from '../state/AppContext'
 import { validateEnvelopeName } from '../domain/validation'
 import { parseAmount, formatInput } from '../domain/money'
-import { amountFor } from '../domain/recurring'
+import { amountFor } from '../domain/versions'
 import type { Envelope } from '../domain/types'
 
 interface EnvelopeFormProps {
@@ -51,7 +52,7 @@ export function EnvelopeForm({ open, onClose, envelope }: EnvelopeFormProps) {
 
   function handleNameChange(value: string) {
     setName(value)
-    setNameError(validateEnvelopeName(value, state.envelopes, envelope?.id))
+    setNameError(validateEnvelopeName(value, state.envelopes, selectedMonth, envelope?.id))
   }
 
   function handleBudgetChange(value: string) {
@@ -63,7 +64,7 @@ export function EnvelopeForm({ open, onClose, envelope }: EnvelopeFormProps) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
 
-    const nErr = validateEnvelopeName(name, state.envelopes, envelope?.id)
+    const nErr = validateEnvelopeName(name, state.envelopes, selectedMonth, envelope?.id)
     setNameError(nErr)
 
     const bResult = parseAmount(budgetInput, { allowZero: true })

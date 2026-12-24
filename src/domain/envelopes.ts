@@ -1,6 +1,22 @@
 import type { AppState, Cents, Envelope, YearMonth } from './types';
-import { amountFor } from './recurring';
+import { amountFor } from './versions';
 import { monthOf } from './month';
+
+// ---------------------------------------------------------------------------
+// isEnvelopeActive
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns true if the envelope is active at `ym`:
+ *   startMonth <= ym  AND  (no endMonth OR ym <= endMonth)
+ *
+ * Requirements: 2.3
+ */
+export function isEnvelopeActive(e: Envelope, ym: YearMonth): boolean {
+  if (e.startMonth > ym) return false;
+  if (e.endMonth !== undefined && ym > e.endMonth) return false;
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // EnvelopeStatus
@@ -82,6 +98,25 @@ export function envelopeMetrics(
 }
 
 // ---------------------------------------------------------------------------
+// envelopeRateLabel
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the display string for the consumption rate of an envelope:
+ *   - 'Hors budget'  when budget = 0 and spent > 0
+ *   - '0 %'          when budget = 0 and spent = 0
+ *   - '73 %', '135 %', etc. otherwise (Math.round, no cap at 100 %)
+ *
+ * Requirements: 3.3, 3.5, 3.6
+ */
+export function envelopeRateLabel(m: EnvelopeMetrics): string {
+  if (m.budget === 0) {
+    return m.spent > 0 ? 'Hors budget' : '0 %';
+  }
+  return `${Math.round((m.spent * 100) / m.budget)} %`;
+}
+
+// ---------------------------------------------------------------------------
 // monthEnvelopes
 // ---------------------------------------------------------------------------
 
@@ -114,8 +149,8 @@ export function monthEnvelopes(
   const result: Array<{ envelope: Envelope; metrics: EnvelopeMetrics }> = [];
 
   for (const envelope of state.envelopes) {
-    // Skip envelopes that haven't started yet
-    if (envelope.startMonth > ym) continue;
+    // Skip envelopes not active in this month (respects both startMonth and endMonth)
+    if (!isEnvelopeActive(envelope, ym)) continue;
 
     // For the unclassified envelope, skip when it has no expenses in this month
     if (envelope.id === 'unclassified' && !spentById.has('unclassified')) continue;
@@ -130,4 +165,20 @@ export function monthEnvelopes(
   }
 
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// selectableEnvelopes
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns all envelopes active at `ym`, excluding the system 'unclassified'
+ * envelope. Used by TransactionForm to populate the envelope picker.
+ *
+ * Requirements: 4.4
+ */
+export function selectableEnvelopes(state: AppState, ym: YearMonth): Envelope[] {
+  return state.envelopes.filter(
+    (e) => e.id !== 'unclassified' && isEnvelopeActive(e, ym),
+  );
 }

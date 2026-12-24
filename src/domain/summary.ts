@@ -1,16 +1,38 @@
 import type { AppState, Cents, YearMonth } from './types';
-import { isActive, amountFor } from './recurring';
-import { monthOf } from './month';
+import { addMonths, monthOf } from './month';
+import { isEnvelopeActive } from './envelopes';
+import { amountFor } from './versions';
 
 // ---------------------------------------------------------------------------
 // MonthSummary
 // ---------------------------------------------------------------------------
 
 export interface MonthSummary {
-  income: Cents;
-  fixedCharges: Cents;
-  variableExpenses: Cents;
-  remaining: Cents;
+  previousIncome: Cents; // Revenus_Mois_Précédent = sum of income transactions in month-1
+  income: Cents;         // Revenus_Du_Mois = sum of income transactions in ym
+  envelopeBudget: Cents; // Budget_Pochettes = sum of budgets of active envelopes (unclassified = 0)
+  expenses: Cents;       // Dépenses_Du_Mois = sum of expense transactions in ym
+  remaining: Cents;      // previousIncome − expenses
+}
+
+// ---------------------------------------------------------------------------
+// monthIncome
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns the sum of amounts of `type: 'income'` transactions whose date
+ * falls in `ym`.
+ *
+ * Requirements: 6.1, 6.2
+ */
+export function monthIncome(state: AppState, ym: YearMonth): Cents {
+  let total: Cents = 0;
+  for (const tx of state.transactions) {
+    if (tx.type === 'income' && monthOf(tx.date) === ym) {
+      total += tx.amount;
+    }
+  }
+  return total;
 }
 
 // ---------------------------------------------------------------------------
@@ -20,52 +42,36 @@ export interface MonthSummary {
 /**
  * Computes the monthly summary for a given month.
  *
- * - `income`           = Σ amountFor of active recurring income items
- *                      + Σ amounts of 'income' transactions dated in ym
- * - `fixedCharges`     = Σ amountFor of active recurring charges
- *                        (regardless of their checked / prélevée state)
- * - `variableExpenses` = Σ amounts of 'expense' transactions dated in ym
- * - `remaining`        = income − fixedCharges − variableExpenses
+ * - `previousIncome` = monthIncome(state, addMonths(ym, -1))
+ * - `income`         = monthIncome(state, ym)
+ * - `envelopeBudget` = Σ amountFor(e.versions, ym) for each active envelope,
+ *                      excluding 'unclassified' (counts 0 by convention)
+ * - `expenses`       = Σ amounts of 'expense' transactions dated in ym
+ * - `remaining`      = previousIncome − expenses
  *
- * Requirements: 4.6, 9.1, 9.2, 9.3, 9.4
+ * Requirements: 6.1, 6.2, 6.3, 6.4, 6.5
  */
 export function computeMonthSummary(state: AppState, ym: YearMonth): MonthSummary {
-  // --- recurring income ---
-  let recurringIncome: Cents = 0;
-  for (const item of state.recurring) {
-    if (item.kind !== 'income') continue;
-    if (!isActive(item, ym)) continue;
-    const amount = amountFor(item.versions, ym);
-    if (amount !== undefined) {
-      recurringIncome += amount;
-    }
+  const previousIncome = monthIncome(state, addMonths(ym, -1));
+  const income = monthIncome(state, ym);
+
+  // --- envelope budget (excludes 'unclassified') ---
+  let envelopeBudget: Cents = 0;
+  for (const e of state.envelopes) {
+    if (e.id === 'unclassified') continue;
+    if (!isEnvelopeActive(e, ym)) continue;
+    envelopeBudget += amountFor(e.versions, ym) ?? 0;
   }
 
-  // --- recurring charges (pointage ignored) ---
-  let fixedCharges: Cents = 0;
-  for (const item of state.recurring) {
-    if (item.kind !== 'charge') continue;
-    if (!isActive(item, ym)) continue;
-    const amount = amountFor(item.versions, ym);
-    if (amount !== undefined) {
-      fixedCharges += amount;
-    }
-  }
-
-  // --- transactions ---
-  let exceptionalIncome: Cents = 0;
-  let variableExpenses: Cents = 0;
+  // --- expenses ---
+  let expenses: Cents = 0;
   for (const tx of state.transactions) {
-    if (monthOf(tx.date) !== ym) continue;
-    if (tx.type === 'income') {
-      exceptionalIncome += tx.amount;
-    } else {
-      variableExpenses += tx.amount;
+    if (tx.type === 'expense' && monthOf(tx.date) === ym) {
+      expenses += tx.amount;
     }
   }
 
-  const income = recurringIncome + exceptionalIncome;
-  const remaining = income - fixedCharges - variableExpenses;
+  const remaining = previousIncome - expenses;
 
-  return { income, fixedCharges, variableExpenses, remaining };
+  return { previousIncome, income, envelopeBudget, expenses, remaining };
 }

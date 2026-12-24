@@ -5,7 +5,10 @@
  * graphique listant pour chaque segment son libellé, son montant en euros
  * et son pourcentage arrondi.
  *
- * Requirements: 12.1, 12.4, 12.5
+ * Segments : une enveloppe = un segment (dépensé) + « Disponible ».
+ * Aucun segment de charges fixes.
+ *
+ * Requirements: 9.1, 9.4, 9.5
  */
 
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';

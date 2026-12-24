@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Zod schema for AppState.
  * - All amounts are integers (z.number().int())
  * - Colors must match #RRGGBB
@@ -44,10 +44,19 @@ const zRecurringItem = z.object({
   versions: z.array(zAmountVersion).min(1),
 });
 
+const zEnvelopeV1 = z.object({
+  id: z.string(),
+  name: z.string(),
+  startMonth: zYearMonth,
+  versions: z.array(zAmountVersion),
+  system: z.literal(true).optional(),
+});
+
 const zEnvelope = z.object({
   id: z.string(),
   name: z.string(),
   startMonth: zYearMonth,
+  endMonth: zYearMonth.optional(),
   versions: z.array(zAmountVersion),
   system: z.literal(true).optional(),
 });
@@ -67,7 +76,7 @@ const zMonthData = z.object({
   checked: z.array(z.string()),
 });
 
-const zYearGoals = z.object({
+const zYearGoalsV1 = z.object({
   overdraftTargets: z.record(z.string(), zCents),
   realBalances: z.record(z.string(), zCents),
   savingsMonthly: zCents.optional(),
@@ -75,7 +84,14 @@ const zYearGoals = z.object({
   savingsReal: z.record(z.string(), zCents),
 });
 
-const zSettings = z.object({
+const zYearGoals = z.object({
+  overdraftTargets: z.record(z.string(), zCents),
+  savingsMonthly: zCents.optional(),
+  savingsAnnual: zCents.optional(),
+  savingsReal: z.record(z.string(), zCents),
+});
+
+const zSettingsBase = z.object({
   alertPct: z.number().int().default(DEFAULT_SETTINGS.alertPct),
   overPct: z.number().int().default(DEFAULT_SETTINGS.overPct),
   colors: z
@@ -88,20 +104,39 @@ const zSettings = z.object({
   historyOrder: z
     .enum(['asc', 'desc'])
     .default(DEFAULT_SETTINGS.historyOrder),
-}).default(DEFAULT_SETTINGS);
+});
+
+const zSettingsV1 = zSettingsBase.default(DEFAULT_SETTINGS);
+
+const zSettings = zSettingsBase
+  .extend({
+    initialBalance: zCents.optional(),
+    initialMonth: zYearMonth.optional(),
+  })
+  .default(DEFAULT_SETTINGS);
 
 // ---------------------------------------------------------------------------
-// AppState schema
+// AppState schemas
 // ---------------------------------------------------------------------------
 
-export const appStateSchema = z.object({
+/** Legacy v1 schema, kept for migration. */
+export const appStateV1Schema = z.object({
   schemaVersion: z.literal(1),
-  settings: zSettings,
+  settings: zSettingsV1,
   recurring: z.array(zRecurringItem),
-  envelopes: z.array(zEnvelope),
+  envelopes: z.array(zEnvelopeV1),
   transactions: z.array(zTransaction),
   months: z.record(zYearMonth, zMonthData),
+  years: z.record(z.string(), zYearGoalsV1),
+});
+
+export const appStateSchema = z.object({
+  schemaVersion: z.literal(2),
+  settings: zSettings,
+  envelopes: z.array(zEnvelope),
+  transactions: z.array(zTransaction),
   years: z.record(z.string(), zYearGoals),
 });
 
 export type AppStateSchema = z.infer<typeof appStateSchema>;
+export type AppStateV1Schema = z.infer<typeof appStateV1Schema>;

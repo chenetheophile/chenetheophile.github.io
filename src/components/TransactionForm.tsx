@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+/* eslint-disable react-hooks/set-state-in-effect */
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Transaction } from '../domain/types'
+import { selectableEnvelopes } from '../domain/envelopes'
+import { monthOf } from '../domain/month'
 import { parseAmount, formatInput } from '../domain/money'
 import { validateLabel } from '../domain/validation'
 import { today } from '../state/clock'
-import { useAppContext, useEnvelopes } from '../state/AppContext'
+import { useAppContext } from '../state/AppContext'
 import { Sheet } from './ui/Sheet'
 
 interface TransactionFormProps {
@@ -26,8 +29,7 @@ interface TransactionFormProps {
  * Requirements: 7.1 à 7.8, 8.3, 8.4
  */
 export function TransactionForm({ open, onClose, transaction }: TransactionFormProps) {
-  const { dispatch, today: todayValue } = useAppContext()
-  const envelopes = useEnvelopes()
+  const { state, dispatch, today: todayValue } = useAppContext()
 
   // ---- État du formulaire ---------------------------------------------------
 
@@ -47,6 +49,12 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
   )
   const [envelopeId, setEnvelopeId] = useState<string | undefined>(
     () => transaction?.envelopeId,
+  )
+
+  // Pochettes sélectionnables au mois de la date saisie (recalculées si la date change)
+  const selectable = useMemo(
+    () => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? selectableEnvelopes(state, monthOf(date)) : []),
+    [state, date],
   )
 
   // ---- Erreurs de validation ------------------------------------------------
@@ -121,9 +129,14 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
       setLabelError(labelErr)
       valid = false
     }
-    if (type === 'expense' && envelopeId === undefined) {
-      setEnvelopeError('Veuillez choisir une pochette.')
-      valid = false
+    if (type === 'expense') {
+      if (envelopeId === undefined) {
+        setEnvelopeError('Veuillez choisir une pochette.')
+        valid = false
+      } else if (!selectable.some((env) => env.id === envelopeId)) {
+        setEnvelopeError("Cette pochette n'existe pas à cette date")
+        valid = false
+      }
     }
 
     if (!valid) return
@@ -170,7 +183,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
               className={`tx-type-btn${type === 'income' ? ' tx-type-btn--active' : ''}`}
               onClick={() => handleTypeChange('income')}
             >
-              Revenu exceptionnel
+              Revenu
             </button>
           </div>
         </div>
@@ -185,7 +198,10 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
             type="date"
             className="field__input"
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => {
+              setDate(e.target.value)
+              setEnvelopeError(null)
+            }}
             required
           />
         </div>
@@ -238,12 +254,12 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
           <div className="field">
             <label className="field__label">Pochette</label>
             <div className="envelope-chips" role="group" aria-label="Choisir une pochette">
-              {envelopes.length === 0 ? (
+              {selectable.length === 0 ? (
                 <span className="text-secondary" style={{ fontSize: 14 }}>
                   Aucune pochette disponible
                 </span>
               ) : (
-                envelopes.map(({ envelope }) => (
+                selectable.map((envelope) => (
                   <button
                     key={envelope.id}
                     type="button"
