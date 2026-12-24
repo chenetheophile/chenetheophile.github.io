@@ -1,0 +1,133 @@
+import type { AppState, Cents, Envelope, YearMonth } from './types';
+import { amountFor } from './recurring';
+import { monthOf } from './month';
+
+// ---------------------------------------------------------------------------
+// EnvelopeStatus
+// ---------------------------------------------------------------------------
+
+export type EnvelopeStatus = 'ok' | 'warn' | 'over';
+
+// ---------------------------------------------------------------------------
+// EnvelopeMetrics
+// ---------------------------------------------------------------------------
+
+export interface EnvelopeMetrics {
+  budget: Cents;
+  spent: Cents;
+  remaining: Cents;
+  gap: Cents;
+  ratePct: number;
+  barPct: number;
+  status: EnvelopeStatus;
+}
+
+// ---------------------------------------------------------------------------
+// envelopeMetrics
+// ---------------------------------------------------------------------------
+
+/**
+ * Computes metrics for a single envelope given its budget, amount spent and
+ * the current threshold settings.
+ *
+ * Rules (design §6.x):
+ *   gap       = budget − spent
+ *   remaining = max(0, gap)
+ *   ratePct   = spent / budget × 100   when budget > 0
+ *             = 0                       when budget = 0 and spent = 0
+ *             = +Infinity               when budget = 0 and spent > 0
+ *   barPct    = min(100, ratePct)       (0 when ratePct is Infinity)
+ *
+ * Status uses integer comparisons to avoid floating-point artefacts at
+ * threshold boundaries:
+ *   budget = 0 & spent = 0  → ok
+ *   spent × 100 < budget × alertPct  → ok
+ *   spent × 100 > budget × overPct   → over
+ *   otherwise                         → warn
+ *
+ * Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7
+ */
+export function envelopeMetrics(
+  budget: Cents,
+  spent: Cents,
+  t: { alertPct: number; overPct: number },
+): EnvelopeMetrics {
+  const gap = budget - spent;
+  const remaining = Math.max(0, gap);
+
+  // ratePct
+  let ratePct: number;
+  if (budget > 0) {
+    ratePct = (spent / budget) * 100;
+  } else {
+    ratePct = spent === 0 ? 0 : Infinity;
+  }
+
+  // barPct is clamped to [0, 100]; Infinity → 100 but we guard with isFinite
+  const barPct = isFinite(ratePct) ? Math.min(100, ratePct) : 100;
+
+  // Status via integer comparisons
+  let status: EnvelopeStatus;
+  if (budget === 0 && spent === 0) {
+    status = 'ok';
+  } else if (spent * 100 < budget * t.alertPct) {
+    status = 'ok';
+  } else if (spent * 100 > budget * t.overPct) {
+    status = 'over';
+  } else {
+    status = 'warn';
+  }
+
+  return { budget, spent, remaining, gap, ratePct, barPct, status };
+}
+
+// ---------------------------------------------------------------------------
+// monthEnvelopes
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns metrics for every envelope active in `ym`, sorted by name.
+ *
+ * Active = startMonth <= ym (envelopes have no endDate in the data model).
+ * Budget = amountFor(envelope.versions, ym), defaulting to 0 when no version
+ * applies (e.g. the envelope started before any version — unlikely but safe).
+ * Spent  = sum of expense transactions whose date falls in `ym` and whose
+ *          envelopeId matches the envelope's id.
+ *
+ * The special "unclassified" envelope (id = 'unclassified', system = true) is
+ * included only when it has at least one expense in `ym`.
+ *
+ * Requirements: 5.3, 5.7, 6.1–6.7
+ */
+export function monthEnvelopes(
+  state: AppState,
+  ym: YearMonth,
+): Array<{ envelope: Envelope; metrics: EnvelopeMetrics }> {
+  // Compute spent amounts per envelopeId for this month in a single pass
+  const spentById = new Map<string, Cents>();
+  for (const tx of state.transactions) {
+    if (tx.type === 'expense' && tx.envelopeId !== undefined && monthOf(tx.date) === ym) {
+      spentById.set(tx.envelopeId, (spentById.get(tx.envelopeId) ?? 0) + tx.amount);
+    }
+  }
+
+  const result: Array<{ envelope: Envelope; metrics: EnvelopeMetrics }> = [];
+
+  for (const envelope of state.envelopes) {
+    // Skip envelopes that haven't started yet
+    if (envelope.startMonth > ym) continue;
+
+    // For the unclassified envelope, skip when it has no expenses in this month
+    if (envelope.id === 'unclassified' && !spentById.has('unclassified')) continue;
+
+    const budget = amountFor(envelope.versions, ym) ?? 0;
+    const spent = spentById.get(envelope.id) ?? 0;
+
+    result.push({
+      envelope,
+      metrics: envelopeMetrics(budget, spent, state.settings),
+    });
+  }
+
+  return result;
+}

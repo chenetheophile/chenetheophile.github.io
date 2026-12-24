@@ -1,0 +1,1099 @@
+/* ============================================================
+   Budget Dashboard – Thème global
+   ============================================================ */
+
+/* ---- Variables de palette ---------------------------------- */
+:root {
+  /* Fond et surface */
+  --bg-page: #faf7f5;
+  --bg-card: #ffffff;
+
+  /* Texte */
+  --text-primary: #2d2a32;
+  --text-secondary: #8a8494;
+
+  /* Couleurs de statut des pochettes (remplacées dynamiquement par Settings) */
+  --status-ok:   #e88aa6;   /* rose  – maîtrisé      */
+  --status-warn: #f2a65a;   /* orange – bientôt atteint */
+  --status-over: #e5484d;   /* rouge  – dépassé       */
+
+  /* Couleur favorable (économie, solde positif) */
+  --color-positive: #5fae8b;
+  /* Couleur défavorable (dépassement, solde négatif) */
+  --color-negative: #e5484d;
+
+  /* Cartes */
+  --card-radius: 20px;
+  --card-shadow: 0 2px 12px rgb(0 0 0 / 6%);
+
+  /* Zones tactiles minimales */
+  --touch-min: 44px;
+
+  /* Typographie */
+  --font-system: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Taille de base */
+  font-family: var(--font-system);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
+
+  /* Rendu texte */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---- Reset minimal ----------------------------------------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-page);
+}
+
+/* ---- Conteneur principal (centré, mobile-first) ------------ */
+#root {
+  /* Pas de largeur fixe supérieure à 320 px (exigence 17.2) */
+  max-width: 480px;
+  width: 100%;
+  margin-inline: auto;
+  min-height: 100dvh;
+  padding: 0 0 80px; /* espace pour le bouton flottant */
+}
+
+/* ---- Chiffres clés ----------------------------------------- */
+.kpi-value {
+  font-size: clamp(24px, 6vw, 28px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.5px;
+  line-height: 1.2;
+}
+
+/* ---- Zones tactiles (exigence 17.4) ------------------------ */
+button,
+a,
+input[type='checkbox'],
+input[type='radio'],
+label,
+select,
+[role='button'] {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+}
+
+/* Ajustement pour les éléments inline qui n'ont pas besoin
+   d'une largeur minimale (labels inline, liens dans du texte) */
+a:not([class]),
+label:not([class]) {
+  min-width: unset;
+  min-height: unset;
+}
+
+/* ---- Carte de base ----------------------------------------- */
+.card {
+  background: var(--bg-card);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  padding: 16px;
+}
+
+/* ---- Montants négatifs ------------------------------------- */
+.money--negative {
+  color: var(--color-negative);
+}
+
+/* ---- Barre de progression ---------------------------------- */
+.progress-bar {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #f0edf2;
+}
+
+.progress-bar__fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+
+.progress-bar__fill--ok   { background-color: var(--status-ok);   }
+.progress-bar__fill--warn { background-color: var(--status-warn); }
+.progress-bar__fill--over { background-color: var(--status-over); }
+
+/* ---- Bandeau d'erreur -------------------------------------- */
+.error-banner {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  background: #fff1f1;
+  border-bottom: 2px solid var(--color-negative);
+  color: var(--color-negative);
+  padding: 10px 16px;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.error-banner__close {
+  margin-left: auto;
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--color-negative);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 0;
+}
+
+/* ---- Overlay ------------------------------------------------ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 40%);
+  z-index: 100;
+  /* Animation d'apparition */
+  animation: fade-in 0.2s ease;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ---- Bottom sheet ------------------------------------------ */
+.sheet {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-width: 480px;
+  margin-inline: auto;
+  background: var(--bg-card);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 24px rgb(0 0 0 / 12%);
+  z-index: 110;
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0 env(safe-area-inset-bottom, 0);
+  /* Slide depuis le bas */
+  animation: slide-up 0.25s ease;
+}
+
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+.sheet__handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #e0dde5;
+  margin: 0 auto 12px;
+}
+
+.sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px 12px;
+  border-bottom: 1px solid #f0edf2;
+}
+
+.sheet__title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.sheet__close {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  padding: 0;
+}
+
+.sheet__content {
+  padding: 16px;
+}
+
+/* ---- Dialogue de confirmation ------------------------------ */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 50%);
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fade-in 0.15s ease;
+}
+
+.dialog {
+  background: var(--bg-card);
+  border-radius: var(--card-radius);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 20%);
+  padding: 24px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.dialog__title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 8px;
+}
+
+.dialog__message {
+  font-size: 15px;
+  color: var(--text-secondary);
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.dialog__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.dialog__btn {
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: var(--font-system);
+  transition: opacity 0.15s;
+}
+
+.dialog__btn:active {
+  opacity: 0.75;
+}
+
+.dialog__btn--cancel {
+  background: #f0edf2;
+  color: var(--text-primary);
+}
+
+.dialog__btn--confirm {
+  background: var(--color-negative);
+  color: #ffffff;
+}
+
+/* ---- Sélecteur de période (sticky) ------------------------- */
+.period-selector {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  background: var(--bg-page);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  height: 56px;
+  border-bottom: 1px solid rgb(0 0 0 / 6%);
+  /* Dépasse légèrement le conteneur pour masquer le fond derrière */
+  margin-inline: calc(-1 * 0px); /* conteneur #root a padding: 0 */
+}
+
+.period-selector__arrow,
+.period-selector__settings {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  padding: 0;
+  transition: background-color 0.15s;
+}
+
+.period-selector__arrow:hover,
+.period-selector__settings:hover {
+  background-color: rgb(0 0 0 / 5%);
+}
+
+.period-selector__arrow:active,
+.period-selector__settings:active {
+  background-color: rgb(0 0 0 / 10%);
+  opacity: 0.8;
+}
+
+.period-selector__center {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.period-selector__label {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 17px;
+  font-weight: 600;
+  font-family: var(--font-system);
+  color: var(--text-primary);
+  /* Première lettre en majuscule (Intl renvoie 'décembre 2026') */
+  text-transform: capitalize;
+  min-height: var(--touch-min);
+  padding: 0 8px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  transition: background-color 0.15s;
+}
+
+.period-selector__label:hover {
+  background-color: rgb(0 0 0 / 5%);
+}
+
+.period-selector__label:active {
+  background-color: rgb(0 0 0 / 10%);
+}
+
+/* L'input month est invisible mais reste fonctionnel pour le picker natif */
+.period-selector__month-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  /* Repositionné sous le libellé pour que le picker s'ouvre au bon endroit */
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  min-height: unset;
+  min-width: unset;
+  border: none;
+}
+
+.period-selector__right {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+/* ---- Utilitaires de couleur -------------------------------- */
+.text-positive { color: var(--color-positive); }
+.text-negative { color: var(--color-negative); }
+.text-secondary { color: var(--text-secondary); }
+
+/* ---- KPI Cards -------------------------------------------- */
+.kpi-cards {
+  padding: 12px 16px 0;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+/* Carte pleine largeur (Budget/jour) */
+.kpi-card--wide {
+  grid-column: 1 / -1;
+}
+
+/* Carte cliquable (Solde bancaire) */
+.kpi-card--interactive {
+  cursor: pointer;
+}
+
+.kpi-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  line-height: 1.3;
+}
+
+/* Bouton transparent pour le solde d'ouverture */
+.kpi-opening-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-system);
+  min-height: unset;
+  min-width: unset;
+  display: flex;
+  align-items: center;
+}
+
+.kpi-opening-hint {
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.kpi-opening-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-opening-input {
+  /* hérite de .field__input mais dans un contexte KPI */
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  padding: 4px 8px;
+  height: auto;
+}
+
+/* Budget journalier */
+.kpi-daily {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kpi-daily__meta {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.kpi-daily__exhausted {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ---- Formulaires ------------------------------------------- */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.field__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.field__input {
+  height: var(--touch-min);
+  padding: 0 12px;
+  border: 1.5px solid #e5e2ea;
+  border-radius: 10px;
+  font-size: 16px;
+  font-family: var(--font-system);
+  color: var(--text-primary);
+  background: #fff;
+  outline: none;
+  transition: border-color 0.15s;
+  width: 100%;
+}
+
+.field__input:focus {
+  border-color: var(--status-ok);
+}
+
+.field__error {
+  font-size: 12px;
+  color: var(--color-negative);
+}
+
+/* ---- Boutons génériques ------------------------------------ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 20px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: var(--font-system);
+  transition: opacity 0.15s;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn:active:not(:disabled) {
+  opacity: 0.75;
+}
+
+.btn--primary {
+  background: var(--status-ok);
+  color: #ffffff;
+}
+
+.btn--secondary {
+  background: #f0edf2;
+  color: var(--text-primary);
+}
+
+.btn--add {
+  background: none;
+  color: var(--status-ok);
+  font-weight: 600;
+  padding: 0 8px;
+  min-width: unset;
+}
+
+/* Boutons icônes (✏ 🗑) */
+.icon-btn {
+  min-height: var(--touch-min);
+  min-width: var(--touch-min);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 0;
+  color: var(--text-secondary);
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.icon-btn:hover {
+  background-color: rgb(0 0 0 / 5%);
+}
+
+.icon-btn--danger:hover {
+  color: var(--color-negative);
+  background-color: rgb(229 72 77 / 8%);
+}
+
+/* ---- Formulaire : actions ---------------------------------- */
+.form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+/* ---- EnvelopeList ------------------------------------------ */
+.envelope-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.envelope-list__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.envelope-list__title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.envelope-list__empty {
+  font-size: 14px;
+  text-align: center;
+  margin: 8px 0;
+}
+
+.envelope-list__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---- EnvelopeCard ------------------------------------------ */
+.envelope-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.envelope-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.envelope-card__name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.envelope-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+.envelope-card__bar {
+  /* full width between padding */
+}
+
+.envelope-card__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+.envelope-card__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.envelope-card__stat-label {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-secondary);
+}
+
+.envelope-card__stat-value {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.field__input--error {
+  border-color: var(--color-negative);
+}
+
+/* ---- Bouton principal -------------------------------------- */
+.btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 20px;
+  border: none;
+  border-radius: 12px;
+  background: var(--text-primary);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  font-family: var(--font-system);
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.btn-primary:active {
+  opacity: 0.8;
+}
+
+/* ---- Bouton flottant d'ajout ------------------------------- */
+.add-button {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  right: 24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 20%);
+  z-index: 80;
+  /* Respecte la zone tactile minimale (56px > 44px) */
+  min-height: unset;
+  min-width: unset;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.add-button:active {
+  transform: scale(0.93);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+}
+
+/* ---- Sélecteur de type de transaction ---------------------- */
+.tx-type-selector {
+  display: flex;
+  gap: 8px;
+}
+
+.tx-type-btn {
+  flex: 1;
+  min-height: var(--touch-min);
+  padding: 0 12px;
+  border: 2px solid #e5e2ea;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  font-family: var(--font-system);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.tx-type-btn--active {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+  background: #f5f3f8;
+}
+
+/* ---- Historique ------------------------------------------- */
+.history {
+  padding: 12px 16px 0;
+}
+
+.history__card {
+  padding: 16px;
+}
+
+.history__title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 14px;
+}
+
+.history__empty {
+  font-size: 14px;
+  text-align: center;
+  margin: 8px 0;
+  line-height: 1.5;
+}
+
+.history__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.history__group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Séparation visuelle entre groupes (sauf le premier) */
+.history__group + .history__group {
+  border-top: 1px solid #f0edf2;
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+.history__date-header {
+  padding: 8px 0 4px;
+}
+
+.history__date-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+}
+
+/* ---- Ligne de transaction ---------------------------------- */
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  min-height: var(--touch-min);
+}
+
+.history-row__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-row__label {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-row__envelope {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-row__amount {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.history-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+/* ---- Pastilles de pochettes -------------------------------- */
+.envelope-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.envelope-chip {
+  min-height: 36px;
+  min-width: unset;
+  padding: 0 14px;
+  border: 2px solid #e5e2ea;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  font-family: var(--font-system);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+
+.envelope-chip--selected {
+  border-color: var(--text-primary);
+  color: var(--text-primary);
+  background: #f5f3f8;
+}
+
+/* ---- Section Découvert ------------------------------------- */
+.overdraft-section {
+  padding: 0 16px;
+}
+
+.overdraft-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.overdraft-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.overdraft-meta {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.overdraft-gap,
+.overdraft-projection {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.overdraft-meta__label {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-secondary);
+}
+
+.overdraft-meta__value,
+.overdraft-projection__value {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.overdraft-chart {
+  margin-bottom: 16px;
+}
+
+.overdraft-chart__empty {
+  text-align: center;
+  font-size: 14px;
+  padding: 24px 0;
+  margin: 0 0 16px;
+}
+
+/* Table */
+.overdraft-table-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.overdraft-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.overdraft-table__th {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-secondary);
+  text-align: right;
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid #f0edf2;
+}
+
+.overdraft-table__th--month {
+  text-align: left;
+}
+
+.overdraft-table__row:nth-child(even) {
+  background: #faf7f5;
+}
+
+.overdraft-table__month {
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 4px 6px;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.overdraft-table__cell {
+  padding: 2px 4px;
+  text-align: right;
+}
+
+/* Editable cell */
+.overdraft-cell__btn {
+  min-height: 36px;
+  min-width: 72px;
+  padding: 0 8px;
+  background: none;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-system);
+  color: var(--text-primary);
+  text-align: right;
+  width: 100%;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.overdraft-cell__btn:hover {
+  border-color: #e5e2ea;
+  background: #f5f3f8;
+}
+
+.overdraft-cell__empty {
+  color: var(--text-secondary);
+}
+
+.overdraft-cell-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.overdraft-cell__input {
+  height: 36px;
+  min-height: unset;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 8px;
+  text-align: right;
+  width: 100%;
+  min-width: 72px;
+}
+
+/* Tooltip */
+.overdraft-tooltip {
+  background: var(--bg-card);
+  border: 1px solid #e5e2ea;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  box-shadow: var(--card-shadow);
+}
+
+.overdraft-tooltip__label {
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: var(--text-primary);
+}
+
+.overdraft-tooltip__item {
+  margin: 2px 0;
+  font-variant-numeric: tabular-nums;
+}

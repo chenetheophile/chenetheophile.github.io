@@ -1,0 +1,107 @@
+/**
+ * Zod schema for AppState.
+ * - All amounts are integers (z.number().int())
+ * - Colors must match #RRGGBB
+ * - settings uses DEFAULT_SETTINGS as field-level defaults
+ */
+
+import { z } from 'zod';
+import { DEFAULT_SETTINGS } from '../domain/types';
+
+// ---------------------------------------------------------------------------
+// Scalar helpers
+// ---------------------------------------------------------------------------
+
+/** Integer amount in cents. */
+const zCents = z.number().int();
+
+/** 'YYYY-MM' */
+const zYearMonth = z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/);
+
+/** 'YYYY-MM-DD' */
+const zIsoDate = z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/);
+
+/** '#RRGGBB' */
+const zColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
+
+// ---------------------------------------------------------------------------
+// Sub-schemas
+// ---------------------------------------------------------------------------
+
+const zAmountVersion = z.object({
+  from: zYearMonth,
+  amount: zCents,
+});
+
+const zRecurringItem = z.object({
+  id: z.string(),
+  kind: z.enum(['charge', 'income']),
+  label: z.string(),
+  day: z.number().int().min(1).max(31),
+  startMonth: zYearMonth,
+  endDate: zIsoDate.optional(),
+  isSalary: z.boolean(),
+  versions: z.array(zAmountVersion).min(1),
+});
+
+const zEnvelope = z.object({
+  id: z.string(),
+  name: z.string(),
+  startMonth: zYearMonth,
+  versions: z.array(zAmountVersion),
+  system: z.literal(true).optional(),
+});
+
+const zTransaction = z.object({
+  id: z.string(),
+  type: z.enum(['expense', 'income']),
+  date: zIsoDate,
+  amount: zCents,
+  label: z.string(),
+  envelopeId: z.string().optional(),
+  createdAt: z.number(),
+});
+
+const zMonthData = z.object({
+  openingBalance: zCents.optional(),
+  checked: z.array(z.string()),
+});
+
+const zYearGoals = z.object({
+  overdraftTargets: z.record(z.string(), zCents),
+  realBalances: z.record(z.string(), zCents),
+  savingsMonthly: zCents.optional(),
+  savingsAnnual: zCents.optional(),
+  savingsReal: z.record(z.string(), zCents),
+});
+
+const zSettings = z.object({
+  alertPct: z.number().int().default(DEFAULT_SETTINGS.alertPct),
+  overPct: z.number().int().default(DEFAULT_SETTINGS.overPct),
+  colors: z
+    .object({
+      ok: zColor.default(DEFAULT_SETTINGS.colors.ok),
+      warn: zColor.default(DEFAULT_SETTINGS.colors.warn),
+      over: zColor.default(DEFAULT_SETTINGS.colors.over),
+    })
+    .default(DEFAULT_SETTINGS.colors),
+  historyOrder: z
+    .enum(['asc', 'desc'])
+    .default(DEFAULT_SETTINGS.historyOrder),
+}).default(DEFAULT_SETTINGS);
+
+// ---------------------------------------------------------------------------
+// AppState schema
+// ---------------------------------------------------------------------------
+
+export const appStateSchema = z.object({
+  schemaVersion: z.literal(1),
+  settings: zSettings,
+  recurring: z.array(zRecurringItem),
+  envelopes: z.array(zEnvelope),
+  transactions: z.array(zTransaction),
+  months: z.record(zYearMonth, zMonthData),
+  years: z.record(z.string(), zYearGoals),
+});
+
+export type AppStateSchema = z.infer<typeof appStateSchema>;
