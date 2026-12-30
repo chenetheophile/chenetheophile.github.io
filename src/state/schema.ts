@@ -69,7 +69,17 @@ const zTransaction = z.object({
   label: z.string(),
   envelopeId: z.string().optional(),
   createdAt: z.number(),
-});
+  isSalary: z.literal(true).optional(),
+})
+  .superRefine((tx, ctx) => {
+    if (tx.type === 'expense' && tx.isSalary === true) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['isSalary'],
+        message: 'isSalary is not allowed on an expense',
+      });
+    }
+  });
 
 const zMonthData = z.object({
   openingBalance: zCents.optional(),

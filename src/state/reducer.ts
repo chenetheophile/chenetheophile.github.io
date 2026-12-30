@@ -1,7 +1,8 @@
 import type { AppState, Cents, Envelope, YearGoals, YearMonth } from '../domain/types';
 import { DEFAULT_SETTINGS } from '../domain/types';
-import { addMonths, monthIndex, monthOf, yearOf } from '../domain/month';
+import { addMonths, monthIndex, yearOf } from '../domain/month';
 import { setAmountFrom } from '../domain/versions';
+import { attachedMonth, buildPeriodIndex } from '../domain/period';
 import type { Action } from './actions';
 
 // ---------------------------------------------------------------------------
@@ -123,8 +124,9 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
       }
 
       let reassigned = false;
+      const idx = buildPeriodIndex(state.transactions);
       const transactions = state.transactions.map((tx) => {
-        if (tx.type === 'expense' && tx.envelopeId === id && monthOf(tx.date) >= from) {
+        if (tx.type === 'expense' && tx.envelopeId === id && attachedMonth(tx, idx) >= from) {
           reassigned = true;
           return { ...tx, envelopeId: 'unclassified' };
         }

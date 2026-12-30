@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+﻿/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 /**
  * AppContext — central React state provider.
  *
@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { AppState, IsoDate, YearMonth } from '../domain/types';
-import { monthOf } from '../domain/month';
+import { buildPeriodIndex, currentMonth, periodStart, periodEnd, type PeriodIndex } from '../domain/period';
 import { today as defaultToday } from './clock';
 import { loadState, saveState } from './persistence';
 import { appReducer, type IdGen } from './reducer';
@@ -70,6 +70,8 @@ export interface AppContextValue {
   saveError: string | null;
   /** Error from corrupted stored data at load time */
   storageError: string | null;
+  /** Period index memoised on state.transactions. */
+  periodIndex: PeriodIndex;
 }
 
 // ---------------------------------------------------------------------------
@@ -102,8 +104,10 @@ export function AppProvider({ children, clockFn }: AppProviderProps): React.JSX.
 
   // selectedMonth initialised to the current month (requirement 1.1)
   const [selectedMonth, setSelectedMonth] = useState<YearMonth>(() =>
-    monthOf(todayValue),
+    currentMonth(todayValue, buildPeriodIndex(initResult.state.transactions)),
   );
+
+  const periodIndex = useMemo(() => buildPeriodIndex(state.transactions), [state.transactions]);
 
   const [saveError, setSaveError] = useState<string | null>(null);
   const storageError = initResult.error;
@@ -137,8 +141,9 @@ export function AppProvider({ children, clockFn }: AppProviderProps): React.JSX.
       today: todayValue,
       saveError,
       storageError,
+      periodIndex,
     }),
-    [state, dispatch, selectedMonth, todayValue, saveError, storageError],
+    [state, dispatch, selectedMonth, todayValue, saveError, storageError, periodIndex],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
@@ -203,15 +208,41 @@ export function useBreakdown() {
   }, [state, selectedMonth]);
 }
 
-/** Returns the daily budget for today. */
+/** Returns the daily budget for today (period end of the current month). */
 export function useDailyBudget() {
-  const { state, selectedMonth, today } = useAppContext();
+  const { state, selectedMonth, today, periodIndex } = useAppContext();
   return useMemo(() => {
     const summary = computeMonthSummary(state, selectedMonth);
-    return dailyBudget(summary.remaining, today);
-  }, [state, selectedMonth, today]);
+    const end = periodEnd(currentMonth(today, periodIndex), periodIndex);
+    return dailyBudget(summary.remaining, today, end);
+  }, [state, selectedMonth, today, periodIndex]);
 }
 
+export interface PeriodBounds {
+  /** First day of the selected month's period. */
+  start: IsoDate;
+  /** Last day of the selected month's period (may be < start when empty). */
+  end: IsoDate;
+  /** True when start > end (e.g. salary dated on the 1st). */
+  isEmpty: boolean;
+  /** Mois_Courant: the month whose period contains today. */
+  currentMonth: YearMonth;
+}
+
+/** Returns period bounds of the selected month and the current month. */
+export function usePeriodBounds(): PeriodBounds {
+  const { selectedMonth, today, periodIndex } = useAppContext();
+  return useMemo(() => {
+    const start = periodStart(selectedMonth, periodIndex);
+    const end = periodEnd(selectedMonth, periodIndex);
+    return {
+      start,
+      end,
+      isEmpty: start > end,
+      currentMonth: currentMonth(today, periodIndex),
+    };
+  }, [selectedMonth, today, periodIndex]);
+}
 /** Returns the balance chain from initialMonth to the selected month (memoised). */
 export function useBalanceChain(): Map<YearMonth, MonthBalances> {
   const { state, selectedMonth } = useAppContext();

@@ -1,4 +1,4 @@
-// Core scalar types
+﻿// Core scalar types
 export type Cents = number; // integer, stored as cents (e.g. 1 € = 100)
 export type YearMonth = string; // 'YYYY-MM'
 export type IsoDate = string; // 'YYYY-MM-DD'
@@ -29,6 +29,7 @@ export interface Transaction {
   label: string;
   envelopeId?: string; // required when type === 'expense'
   createdAt: number; // entry order (timestamp)
+  isSalary?: true; // only meaningful on income; marks a Salaire
 }
 
 export interface YearGoals {

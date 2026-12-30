@@ -2,6 +2,7 @@
 import * as fc from 'fast-check';
 import { describe, it, expect } from 'vitest';
 import { addMonths } from '../src/domain/month';
+import { attachedMonth, buildPeriodIndex } from '../src/domain/period';
 import { computeMonthSummary } from '../src/domain/summary';
 import type { AppState, Cents, Transaction, YearMonth } from '../src/domain/types';
 import { amountFor } from '../src/domain/versions';
@@ -15,9 +16,10 @@ import { arbAppState, arbCents, arbLabel, arbYearMonth } from './arbitraries';
 /** Naive reference model: plain filtering and summing. */
 function reference(state: AppState, ym: YearMonth) {
   const prev = addMonths(ym, -1);
+  const idx = buildPeriodIndex(state.transactions);
   const sum = (type: 'income' | 'expense', month: YearMonth): Cents =>
     state.transactions
-      .filter((t) => t.type === type && t.date.slice(0, 7) === month)
+      .filter((t) => t.type === type && attachedMonth(t, idx) === month)
       .reduce((acc, t) => acc + t.amount, 0);
   const envelopeBudget = state.envelopes
     .filter(
@@ -74,9 +76,11 @@ describe('Property 13: computeMonthSummary conforme au modèle de référence', 
         fc.integer({ min: 1, max: 28 }),
         arbLabel,
         (state, m, other, x, day, label) => {
-          fc.pre(other !== m);
           const after = withTx(state, 'expense', m, x, day, label);
-          expect(computeMonthSummary(after, m).expenses).toBe(computeMonthSummary(state, m).expenses + x);
+          const added = after.transactions[after.transactions.length - 1];
+          const a = attachedMonth(added, buildPeriodIndex(after.transactions));
+          fc.pre(other !== a);
+          expect(computeMonthSummary(after, a).expenses).toBe(computeMonthSummary(state, a).expenses + x);
           expect(computeMonthSummary(after, other)).toEqual(computeMonthSummary(state, other));
         },
       ),
@@ -92,8 +96,10 @@ describe('Property 13: computeMonthSummary conforme au modèle de référence', 
         arbCents,
         fc.integer({ min: 1, max: 28 }),
         arbLabel,
-        (state, m, x, day, label) => {
-          const after = withTx(state, 'income', m, x, day, label);
+        (state, m0, x, day, label) => {
+          const after = withTx(state, 'income', m0, x, day, label);
+          const added = after.transactions[after.transactions.length - 1];
+          const m = attachedMonth(added, buildPeriodIndex(after.transactions));
           const next = addMonths(m, 1);
           const b = computeMonthSummary(state, m);
           const a = computeMonthSummary(after, m);

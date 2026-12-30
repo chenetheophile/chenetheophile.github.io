@@ -13,10 +13,10 @@ import { Money } from './ui/Money';
 import {
   useAppContext,
   useDailyBudget,
+  usePeriodBounds,
   useSelectedMonthBalances,
   useSummary,
 } from '../state/AppContext';
-import { monthOf } from '../domain/month';
 
 interface KpiCardsProps {
   /** Ouvre la feuille des Paramètres (pour définir le solde initial). */
@@ -24,12 +24,13 @@ interface KpiCardsProps {
 }
 
 export function KpiCards({ onOpenSettings }: KpiCardsProps = {}) {
-  const { state, selectedMonth, today } = useAppContext();
+  const { state, selectedMonth } = useAppContext();
+  const bounds = usePeriodBounds();
   const summary = useSummary();
   const balances = useSelectedMonthBalances();
   const daily = useDailyBudget();
 
-  const isCurrentMonth = selectedMonth === monthOf(today);
+  const isCurrentMonth = selectedMonth === bounds.currentMonth;
   const settingsMissing =
     state.settings.initialBalance === undefined ||
     state.settings.initialMonth === undefined;
@@ -106,7 +107,7 @@ export function KpiCards({ onOpenSettings }: KpiCardsProps = {}) {
             <div className="kpi-daily">
               <Money value={daily.perDay} kpi className="kpi-daily__amount" />
               <div className="kpi-daily__meta text-secondary">
-                {daily.days} jour{daily.days > 1 ? 's' : ''} jusqu'à fin du mois
+                {daily.days} jour{daily.days > 1 ? 's' : ''} jusqu'à la fin de la période
               </div>
             </div>
           )}

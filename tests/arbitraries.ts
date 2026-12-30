@@ -128,14 +128,19 @@ export const arbEnvelope: fc.Arbitrary<Envelope> = arbYearMonth.chain(
  * - `amount` > 0
  * - `envelopeId` is undefined (coherent state is built in `arbAppState`)
  */
-export const arbTransaction: fc.Arbitrary<Transaction> = fc.record({
-  id: arbId,
-  type: fc.constantFrom('expense' as const, 'income' as const),
-  date: arbIsoDate,
-  amount: arbCents,
-  label: arbLabel,
-  createdAt: fc.integer({ min: 1_000_000_000_000, max: 9_999_999_999_999 }),
-});
+export const arbTransaction: fc.Arbitrary<Transaction> = fc
+  .record({
+    id: arbId,
+    type: fc.constantFrom('expense' as const, 'income' as const),
+    date: arbIsoDate,
+    amount: arbCents,
+    label: arbLabel,
+    createdAt: fc.integer({ min: 1_000_000_000_000, max: 9_999_999_999_999 }),
+    salary: fc.boolean(),
+  })
+  .map(({ salary, ...tx }) =>
+    salary && tx.type === 'income' ? ({ ...tx, isSalary: true as const } as Transaction) : (tx as Transaction),
+  );
 
 /**
  * Generates a valid YearGoals (v2 — no realBalances).
@@ -216,7 +221,8 @@ export const arbSettings: fc.Arbitrary<Settings> = fc
  * - income transactions have no envelopeId
  * - amounts are positive integers (Cents)
  */
-export const arbAppState: fc.Arbitrary<AppState> = fc
+function buildArbAppState(withSalary: boolean): fc.Arbitrary<AppState> {
+  return fc
   .record({
     settings: arbSettings,
     envelopes: fc.array(arbEnvelope, { maxLength: 5 }),
@@ -240,11 +246,13 @@ export const arbAppState: fc.Arbitrary<AppState> = fc
           date: fc.constant(date),
           amount: arbCents,
           label: arbLabel,
+          salary: withSalary ? fc.boolean() : fc.constant(false),
           createdAt: fc.integer({ min: 1_000_000_000_000, max: 9_999_999_999_999 }),
         })
-        .chain((tx): fc.Arbitrary<Transaction> => {
+        .chain(({ salary, ...tx }): fc.Arbitrary<Transaction> => {
           if (tx.type === 'income' || activeIds.length === 0) {
-            return fc.constant({ ...tx, type: 'income' as const } as Transaction);
+            const income = { ...tx, type: 'income' as const };
+            return fc.constant((salary ? { ...income, isSalary: true as const } : income) as Transaction);
           }
           return fc
             .constantFrom(...activeIds)
@@ -269,6 +277,13 @@ export const arbAppState: fc.Arbitrary<AppState> = fc
         years,
       }));
   });
+}
+
+/** Coherent AppState (v2); some incomes carry the `isSalary` mark. */
+export const arbAppState: fc.Arbitrary<AppState> = buildArbAppState(true);
+
+/** Coherent AppState (v2) with no `isSalary` mark anywhere (legacy data). */
+export const arbAppStateNoSalary: fc.Arbitrary<AppState> = buildArbAppState(false);
 
 // ---------------------------------------------------------------------------
 // V1 arbitraries (for migration tests)

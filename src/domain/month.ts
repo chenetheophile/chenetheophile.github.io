@@ -114,3 +114,16 @@ export function monthsBetween(a: YearMonth, b: YearMonth): number {
   const monthB = parseInt(b.slice(5, 7), 10);
   return (yearB - yearA) * 12 + (monthB - monthA);
 }
+
+/**
+ * Adds `n` days (may be negative) to an ISO date. UTC arithmetic, no DST drift.
+ * Example: addDays('2026-12-25', 7) -> '2027-01-01'
+ */
+export function addDays(d: IsoDate, n: number): IsoDate {
+  const ms = Date.UTC(
+    parseInt(d.slice(0, 4), 10),
+    parseInt(d.slice(5, 7), 10) - 1,
+    parseInt(d.slice(8, 10), 10) + n,
+  );
+  return new Date(ms).toISOString().slice(0, 10);
+}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Transaction } from '../domain/types'
 import { selectableEnvelopes } from '../domain/envelopes'
 import { monthOf } from '../domain/month'
+import { periodOf } from '../domain/period'
 import { parseAmount, formatInput } from '../domain/money'
 import { validateLabel } from '../domain/validation'
 import { today } from '../state/clock'
@@ -29,7 +30,7 @@ interface TransactionFormProps {
  * Requirements: 7.1 à 7.8, 8.3, 8.4
  */
 export function TransactionForm({ open, onClose, transaction }: TransactionFormProps) {
-  const { state, dispatch, today: todayValue } = useAppContext()
+  const { state, dispatch, today: todayValue, periodIndex } = useAppContext()
 
   // ---- État du formulaire ---------------------------------------------------
 
@@ -50,12 +51,28 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
   const [envelopeId, setEnvelopeId] = useState<string | undefined>(
     () => transaction?.envelopeId,
   )
+  const [isSalary, setIsSalary] = useState<boolean>(
+    () => transaction?.isSalary === true,
+  )
 
   // Pochettes sélectionnables au mois de la date saisie (recalculées si la date change)
   const selectable = useMemo(
-    () => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? selectableEnvelopes(state, monthOf(date)) : []),
-    [state, date],
+    () => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? selectableEnvelopes(state, periodOf(date, periodIndex)) : []),
+    [state, date, periodIndex],
   )
+
+  // Avertissement non bloquant : un autre salaire existe dans le même mois civil
+  const secondSalary =
+    type === 'income' &&
+    isSalary &&
+    /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    state.transactions.some(
+      (t) =>
+        t.id !== transaction?.id &&
+        t.type === 'income' &&
+        t.isSalary === true &&
+        monthOf(t.date) === monthOf(date),
+    )
 
   // ---- Erreurs de validation ------------------------------------------------
 
@@ -71,6 +88,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
     setAmountInput(transaction ? formatInput(transaction.amount) : '')
     setLabel(transaction?.label ?? '')
     setEnvelopeId(transaction?.envelopeId)
+    setIsSalary(transaction?.isSalary === true)
     setAmountError(null)
     setLabelError(null)
     setEnvelopeError(null)
@@ -99,6 +117,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
 
   function handleTypeChange(newType: 'expense' | 'income') {
     setType(newType)
+    if (newType === 'expense') setIsSalary(false)
     if (newType === 'income') {
       setEnvelopeId(undefined)
       setEnvelopeError(null)
@@ -148,6 +167,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
       amount: (amountResult as { ok: true; value: number }).value,
       label: label.trim(),
       envelopeId: type === 'expense' ? envelopeId : undefined,
+      ...(type === 'income' && isSalary ? { isSalary: true as const } : {}),
     }
 
     if (isEdit) {
@@ -248,6 +268,26 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
             </span>
           )}
         </div>
+
+        {/* Salaire — Revenu uniquement (exigences 17.1 à 17.4) */}
+        {type === 'income' && (
+          <div className="field">
+            <label className="field__checkbox" htmlFor="tx-salary">
+              <input
+                id="tx-salary"
+                type="checkbox"
+                checked={isSalary}
+                onChange={(e) => setIsSalary(e.target.checked)}
+              />{' '}
+              Salaire
+            </label>
+            {secondSalary && (
+              <span className="field__warning" role="status">
+                Un autre salaire existe déjà ce mois-ci : un seul salaire par mois est retenu (le plus ancien).
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Pochettes — masquées pour les revenus (exigence 7.8) */}
         {type === 'expense' && (

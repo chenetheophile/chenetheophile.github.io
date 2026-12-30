@@ -8,7 +8,7 @@
  */
 
 import { useRef } from 'react'
-import { useAppContext } from '../state/AppContext'
+import { useAppContext, usePeriodBounds } from '../state/AppContext'
 import { addMonths } from '../domain/month'
 import type { YearMonth } from '../domain/types'
 
@@ -33,6 +33,16 @@ function formatYearMonth(ym: YearMonth): string {
   }).format(date)
 }
 
+/** Formate une IsoDate en « 25 déc. ». */
+function formatShortDate(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Intl.DateTimeFormat('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)))
+}
+
 /**
  * Convertit un YearMonth en valeur pour <input type="month"> : 'YYYY-MM'.
  * Le format est identique, donc pas de transformation nécessaire.
@@ -44,6 +54,7 @@ function toInputValue(ym: YearMonth): string {
 export function PeriodSelector({ onOpenSettings }: PeriodSelectorProps) {
   const { selectedMonth, setSelectedMonth } = useAppContext()
   const inputRef = useRef<HTMLInputElement>(null)
+  const bounds = usePeriodBounds()
 
   function handlePrev() {
     setSelectedMonth(addMonths(selectedMonth, -1))
@@ -90,6 +101,12 @@ export function PeriodSelector({ onOpenSettings }: PeriodSelectorProps) {
         >
           {label}
         </button>
+
+        <span className="period-selector__range text-secondary">
+          {bounds.isEmpty
+            ? 'période vide'
+            : `du ${formatShortDate(bounds.start)} au ${formatShortDate(bounds.end)}`}
+        </span>
 
         {/* Input masqué visuellement, activé par le clic sur le libellé */}
         <input

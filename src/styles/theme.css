@@ -356,6 +356,8 @@ label:not([class]) {
   position: relative;
   flex: 1;
   display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
 }
 
@@ -1147,3 +1149,45 @@ label:not([class]) {
 .tracking-values__month { font-size: 11px; font-weight: 600; letter-spacing: 0.5px; color: var(--text-secondary); }
 .tracking-values__col--selected .tracking-values__month { color: var(--text-primary); }
 .tracking-values__value { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---- Salaire et périodes budgétaires ------------------------ */
+.field__warning {
+  font-size: 12px;
+  color: var(--status-warn);
+}
+
+.field__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--touch-min);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.period-selector__range {
+  font-size: 11px;
+  line-height: 1;
+  margin-top: -10px;
+  text-align: center;
+}
+
+.pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.pill--salary {
+  background: color-mix(in srgb, var(--color-positive) 18%, transparent);
+  color: var(--color-positive);
+}
+
+.pill--muted {
+  background: #eeebf1;
+  color: var(--text-secondary);
+}

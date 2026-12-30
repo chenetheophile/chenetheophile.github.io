@@ -62,11 +62,12 @@ function groupByDate(txs: Transaction[]): Array<{ date: string; transactions: Tr
 interface TxRowProps {
   tx: Transaction
   envelopeName: string | undefined
+  retained: boolean
   onEdit: (tx: Transaction) => void
   onDeleteRequest: (tx: Transaction) => void
 }
 
-function TxRow({ tx, envelopeName, onEdit, onDeleteRequest }: TxRowProps) {
+function TxRow({ tx, envelopeName, retained, onEdit, onDeleteRequest }: TxRowProps) {
   const isIncome = tx.type === 'income'
 
   const amountClass = isIncome ? 'text-positive' : ''
@@ -85,6 +86,12 @@ function TxRow({ tx, envelopeName, onEdit, onDeleteRequest }: TxRowProps) {
     <div className="history-row">
       <div className="history-row__info">
         <span className="history-row__label">{tx.label}</span>
+        {tx.type === 'income' && tx.isSalary === true && (
+          <span className="pill pill--salary">Salaire</span>
+        )}
+        {tx.type === 'income' && tx.isSalary === true && !retained && (
+          <span className="pill pill--muted">non retenu</span>
+        )}
         {envelopeName && (
           <span className="history-row__envelope text-secondary">{envelopeName}</span>
         )}
@@ -119,7 +126,7 @@ function TxRow({ tx, envelopeName, onEdit, onDeleteRequest }: TxRowProps) {
 // ---------------------------------------------------------------------------
 
 export function History() {
-  const { state, dispatch } = useAppContext()
+  const { state, dispatch, periodIndex } = useAppContext()
   const transactions = useMonthTransactions()
 
   const [editTarget, setEditTarget] = useState<Transaction | undefined>(undefined)
@@ -188,6 +195,7 @@ export function History() {
                   envelopeName={
                     tx.envelopeId ? envelopeNames.get(tx.envelopeId) : undefined
                   }
+                  retained={periodIndex.retainedIds.has(tx.id)}
                   onEdit={handleEdit}
                   onDeleteRequest={handleDeleteRequest}
                 />

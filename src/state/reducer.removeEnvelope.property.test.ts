@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { appReducer, type IdGen } from './reducer';
 import { emptyState } from '../domain/types';
+import { attachedMonth, buildPeriodIndex } from '../domain/period';
 import type { AppState, Envelope, Transaction } from '../domain/types';
 
 const gen: IdGen = { newId: () => 'new-id', now: () => 0 };
@@ -42,6 +43,7 @@ const txArb = (i: number): fc.Arbitrary<Transaction> =>
     fc.record({
       id: fc.constant(`t${i}`),
       type: fc.constant('income' as const),
+      isSalary: fc.boolean(),
       date: dateArb,
       amount: fc.integer({ min: 1, max: 100000 }),
       label: fc.constant('x'),
@@ -85,10 +87,11 @@ describe('Property 8: rattachement des dépenses à partir du mois supprimé', (
           expect(byMonth(next.transactions)).toEqual(byMonth(state.transactions));
           expect(next.transactions).toHaveLength(state.transactions.length);
 
+          const idx = buildPeriodIndex(state.transactions);
           next.transactions.forEach((after, i) => {
             const before = state.transactions[i];
             expect(after.id).toBe(before.id);
-            const month = before.date.slice(0, 7);
+            const month = attachedMonth(before, idx);
             if (before.type === 'expense' && before.envelopeId === p) {
               if (month >= M) {
                 expect(after.envelopeId).toBe('unclassified');

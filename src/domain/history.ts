@@ -1,5 +1,5 @@
 import type { Transaction, YearMonth } from './types';
-import { monthOf } from './month';
+import { attachedMonth, buildPeriodIndex } from './period';
 
 /**
  * Returns the transactions belonging to month `ym`, sorted by `(date, createdAt)`.
@@ -13,7 +13,8 @@ export function monthTransactions(
   ym: YearMonth,
   order: 'asc' | 'desc',
 ): Transaction[] {
-  const filtered = txs.filter((tx) => monthOf(tx.date) === ym);
+  const idx = buildPeriodIndex(txs);
+  const filtered = txs.filter((tx) => attachedMonth(tx, idx) === ym);
 
   filtered.sort((a, b) => {
     // Primary key: date (lexicographic comparison works for YYYY-MM-DD)

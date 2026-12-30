@@ -6,6 +6,7 @@ import { computeBalanceChain } from './chain';
 import { overdraftPoints } from './overdraft';
 import { savingsPoints } from './savings';
 import { addMonths } from './month';
+import { attachedMonth, buildPeriodIndex } from './period';
 import { arbAppState, arbYearMonth } from '../../tests/arbitraries';
 
 describe('Property 32: barres de revenus des graphiques de suivi', () => {
@@ -19,10 +20,11 @@ describe('Property 32: barres de revenus des graphiques de suivi', () => {
         (state, selected, n, offset) => {
           const months = Array.from({ length: n }, (_, k) => addMonths(selected, offset - k));
           const chain = computeBalanceChain(state, selected);
+          const idx = buildPeriodIndex(state.transactions);
           const expectedFor = (ym: string): number => {
             const prev = addMonths(ym, -1);
             return state.transactions
-              .filter((t) => t.type === 'income' && t.date.slice(0, 7) === prev)
+              .filter((t) => t.type === 'income' && attachedMonth(t, idx) === prev)
               .reduce((s, t) => s + t.amount, 0);
           };
           for (const points of [overdraftPoints(state, chain, months), savingsPoints(state, months)]) {

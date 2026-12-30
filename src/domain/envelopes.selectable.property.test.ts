@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { selectableEnvelopes, isEnvelopeActive } from './envelopes';
-import { monthOf } from './month';
+import { buildPeriodIndex, periodOf } from './period';
 import type { Envelope } from './types';
 import { arbAppState, arbIsoDate } from '../../tests/arbitraries';
 
@@ -22,7 +22,7 @@ describe('Property 11: pochettes proposées à la saisie', () => {
         const s = withUnclassified
           ? { ...state, envelopes: [...state.envelopes, unclassified] }
           : state;
-        const ym = monthOf(date);
+        const ym = periodOf(date, buildPeriodIndex(s.transactions));
         const result = selectableEnvelopes(s, ym);
 
         const expectedIds = s.envelopes

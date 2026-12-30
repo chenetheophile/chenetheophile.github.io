@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { monthTransactions } from './history';
-import { monthOf } from './month';
+import { attachedMonth, buildPeriodIndex } from './period';
 import type { Transaction } from './types';
 
 const dateArb = fc
@@ -21,13 +21,16 @@ const txsArb = fc
       date: dateArb,
       amount: fc.integer({ min: 1, max: 100000 }),
       label: fc.constant('x'),
+      salary: fc.boolean(),
     }),
     { maxLength: 40 },
   )
   .map((items) =>
-    items.map(
-      (t, i): Transaction => ({ ...t, id: `t${i}`, createdAt: i * 7 + 1 }),
-    ),
+    items.map(({ salary, ...t }, i): Transaction => {
+      const tx: Transaction = { ...t, id: `t${i}`, createdAt: i * 7 + 1 };
+      if (salary && t.type === 'income') tx.isSalary = true;
+      return tx;
+    }),
   )
   .chain((txs) => fc.shuffledSubarray(txs, { minLength: txs.length, maxLength: txs.length }));
 
@@ -42,7 +45,8 @@ describe('Property 12: Historique du mois ordonné', () => {
         const asc = monthTransactions(txs, ym, 'asc');
         const desc = monthTransactions(txs, ym, 'desc');
 
-        const expectedIds = txs.filter((t) => monthOf(t.date) === ym).map((t) => t.id).sort();
+        const idx = buildPeriodIndex(txs);
+        const expectedIds = txs.filter((t) => attachedMonth(t, idx) === ym).map((t) => t.id).sort();
         expect(asc.map((t) => t.id).sort()).toEqual(expectedIds);
 
         for (let i = 1; i < asc.length; i++) {

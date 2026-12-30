@@ -1,5 +1,6 @@
 import type { AppState, Cents, YearMonth } from './types';
-import { addMonths, monthOf } from './month';
+import { addMonths } from './month';
+import { attachedMonth, buildPeriodIndex } from './period';
 import { isEnvelopeActive } from './envelopes';
 import { amountFor } from './versions';
 
@@ -26,9 +27,10 @@ export interface MonthSummary {
  * Requirements: 6.1, 6.2
  */
 export function monthIncome(state: AppState, ym: YearMonth): Cents {
+  const idx = buildPeriodIndex(state.transactions);
   let total: Cents = 0;
   for (const tx of state.transactions) {
-    if (tx.type === 'income' && monthOf(tx.date) === ym) {
+    if (tx.type === 'income' && attachedMonth(tx, idx) === ym) {
       total += tx.amount;
     }
   }
@@ -64,9 +66,10 @@ export function computeMonthSummary(state: AppState, ym: YearMonth): MonthSummar
   }
 
   // --- expenses ---
+  const idx = buildPeriodIndex(state.transactions);
   let expenses: Cents = 0;
   for (const tx of state.transactions) {
-    if (tx.type === 'expense' && monthOf(tx.date) === ym) {
+    if (tx.type === 'expense' && attachedMonth(tx, idx) === ym) {
       expenses += tx.amount;
     }
   }

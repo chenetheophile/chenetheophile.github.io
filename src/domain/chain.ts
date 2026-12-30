@@ -1,5 +1,6 @@
 import type { AppState, Cents, YearMonth } from './types';
-import { addMonths, monthOf } from './month';
+import { addMonths } from './month';
+import { attachedMonth, buildPeriodIndex } from './period';
 import { isEnvelopeActive } from './envelopes';
 import { amountFor } from './versions';
 
@@ -56,8 +57,9 @@ export function computeBalanceChain(
   const expensesByMonth = new Map<YearMonth, Cents>();
   const expensesByEnvByMonth = new Map<YearMonth, Map<string, Cents>>();
 
+  const idx = buildPeriodIndex(state.transactions);
   for (const tx of state.transactions) {
-    const ym = monthOf(tx.date);
+    const ym = attachedMonth(tx, idx);
     // Only accumulate months within our range
     if (ym < initialMonth || ym > until) continue;
 

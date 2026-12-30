@@ -3,6 +3,7 @@ import * as fc from 'fast-check';
 import { describe, it, expect } from 'vitest';
 import { computeBalanceChain } from '../src/domain/chain';
 import { addMonths } from '../src/domain/month';
+import { attachedMonth, buildPeriodIndex } from '../src/domain/period';
 import type { AppState, Transaction } from '../src/domain/types';
 import { arbAppState, arbCents, arbLabel, arbYearMonth } from './arbitraries';
 
@@ -40,6 +41,8 @@ describe('Property 15: Modification sans effet sur les mois antérieurs', () => 
             createdAt: 1_000_000_000_000,
           };
           const after: AppState = { ...state, transactions: [...state.transactions, tx] };
+          // Attached month of the (non-salary) added transaction on the modified state.
+          const attached = attachedMonth(tx, buildPeriodIndex(after.transactions));
 
           const before = computeBalanceChain(state, until);
           const next = computeBalanceChain(after, until);
@@ -47,11 +50,11 @@ describe('Property 15: Modification sans effet sur les mois antérieurs', () => 
           expect([...next.keys()]).toEqual([...before.keys()]);
           for (const [ym, b] of before) {
             const n = next.get(ym)!;
-            if (ym < M) {
+            if (ym < attached) {
               expect(n).toEqual(b);
             } else if (type === 'income') {
-              // A transaction dated before the Mois_Initial is outside the chain.
-              expect(n.forecast).toBe(b.forecast + (M >= initialMonth ? amount : 0));
+              // A transaction attached before the Mois_Initial is outside the chain.
+              expect(n.forecast).toBe(b.forecast + (attached >= initialMonth ? amount : 0));
             }
           }
         },

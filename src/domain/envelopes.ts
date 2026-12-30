@@ -1,6 +1,6 @@
 import type { AppState, Cents, Envelope, YearMonth } from './types';
 import { amountFor } from './versions';
-import { monthOf } from './month';
+import { attachedMonth, buildPeriodIndex } from './period';
 
 // ---------------------------------------------------------------------------
 // isEnvelopeActive
@@ -139,9 +139,10 @@ export function monthEnvelopes(
   ym: YearMonth,
 ): Array<{ envelope: Envelope; metrics: EnvelopeMetrics }> {
   // Compute spent amounts per envelopeId for this month in a single pass
+  const idx = buildPeriodIndex(state.transactions);
   const spentById = new Map<string, Cents>();
   for (const tx of state.transactions) {
-    if (tx.type === 'expense' && tx.envelopeId !== undefined && monthOf(tx.date) === ym) {
+    if (tx.type === 'expense' && tx.envelopeId !== undefined && attachedMonth(tx, idx) === ym) {
       spentById.set(tx.envelopeId, (spentById.get(tx.envelopeId) ?? 0) + tx.amount);
     }
   }

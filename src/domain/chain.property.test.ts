@@ -3,7 +3,8 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
 import { computeBalanceChain, balancesFor } from './chain';
-import { addMonths, monthOf } from './month';
+import { addMonths } from './month';
+import { attachedMonth, buildPeriodIndex } from './period';
 import { amountFor } from './versions';
 import type { AppState, YearMonth } from './types';
 import { arbAppState, arbYearMonth } from '../../tests/arbitraries';
@@ -34,6 +35,7 @@ describe('Property 14: chaîne des soldes', () => {
             ...withTx,
             settings: { ...withTx.settings, initialBalance: balance, initialMonth: initial },
           };
+          const idx = buildPeriodIndex(state.transactions);
           const until = addMonths(initial, span);
           const chain = computeBalanceChain(state, until);
 
@@ -52,7 +54,7 @@ describe('Property 14: chaîne des soldes', () => {
             }
 
             // Reference model
-            const inMonth = state.transactions.filter((t) => monthOf(t.date) === m);
+            const inMonth = state.transactions.filter((t) => attachedMonth(t, idx) === m);
             const income = inMonth.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
             const expenses = inMonth.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
             expect(b.actual).toBe(b.opening + income - expenses);
