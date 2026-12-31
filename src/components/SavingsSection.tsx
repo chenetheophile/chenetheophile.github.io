@@ -8,7 +8,7 @@
  * Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.7, 12.8, 12.9
  */
 
-import { useState, useCallback } from 'react';
+import { lazy, Suspense, useState, useCallback } from 'react';
 import { useAppContext } from '../state/AppContext';
 import { yearOf } from '../domain/month';
 import { parseAmount } from '../domain/money';
@@ -22,7 +22,7 @@ import { Card } from './ui/Card';
 import { ProgressBar } from './ui/ProgressBar';
 import { formatEuro } from './ui/Money';
 import { PeriodTabs, type PeriodValue } from './PeriodTabs';
-import { TrackingChart } from './TrackingChart';
+const TrackingChart = lazy(() => import('./TrackingChart').then((m) => ({ default: m.TrackingChart })))
 // ---------------------------------------------------------------------------
 // GoalField — input for monthly or annual savings goal
 // ---------------------------------------------------------------------------
@@ -155,7 +155,7 @@ export function SavingsSection() {
           Votre objectif&nbsp;: <strong>{monthTarget === undefined ? '—' : formatEuro(monthTarget)}</strong>
         </p>
         <PeriodTabs value={period} onChange={setPeriod} />
-        <TrackingChart points={points} selected={selectedMonth} zeroLine formatValue={formatEuro} />
+        <Suspense fallback={null}><TrackingChart points={points} selected={selectedMonth} zeroLine formatValue={formatEuro} /></Suspense>
       </div>
 
       <div style={{ padding: '8px 16px 0' }}>

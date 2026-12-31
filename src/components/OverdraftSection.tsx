@@ -4,12 +4,12 @@
  * Requirements: 11.1 à 11.9
  */
 
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Card } from './ui/Card';
 import { Money, formatEuro } from './ui/Money';
 import { PeriodTabs } from './PeriodTabs';
 import type { PeriodValue } from './PeriodTabs';
-import { TrackingChart } from './TrackingChart';
+const TrackingChart = lazy(() => import('./TrackingChart').then((m) => ({ default: m.TrackingChart })))
 import { exitProjection, overdraftPoints } from '../domain/overdraft';
 import { chartWindow } from '../domain/window';
 import { parseAmount, formatInput } from '../domain/money';
@@ -95,7 +95,7 @@ export function OverdraftSection() {
       <Card>
         <h2 id="overdraft-title" className="overdraft-title">Découvert</h2>
         <PeriodTabs value={period} onChange={setPeriod} />
-        <TrackingChart points={points} selected={selectedMonth} zeroLine formatValue={formatEuro} />
+        <Suspense fallback={null}><TrackingChart points={points} selected={selectedMonth} zeroLine formatValue={formatEuro} /></Suspense>
 
         <div className="overdraft-meta">
           <div className="overdraft-target-row">

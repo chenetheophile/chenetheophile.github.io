@@ -1,4 +1,4 @@
-﻿/**
+/**
  * App — racine de l'application budget.
  *
  * Enveloppe tout dans <AppProvider>, affiche les bandeaux d'erreur,
@@ -17,12 +17,12 @@
  * Requirements: 17.1, 16.3, 16.4, 18.1
  */
 
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { AppProvider, useAppContext } from './state/AppContext'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { PeriodSelector } from './components/PeriodSelector'
 import { KpiCards } from './components/KpiCards'
-import { BreakdownChart } from './components/BreakdownChart'
+const BreakdownChart = lazy(() => import('./components/BreakdownChart').then((m) => ({ default: m.BreakdownChart })))
 import { EnvelopeList } from './components/EnvelopeList'
 import { History } from './components/History'
 import { OverdraftSection } from './components/OverdraftSection'
@@ -64,7 +64,7 @@ function AppLayout() {
         <KpiCards onOpenSettings={() => setSettingsOpen(true)} />
 
         {/* 3. Répartition — req. 12.x */}
-        <BreakdownChart />
+        <Suspense fallback={null}><BreakdownChart /></Suspense>
 
         {/* 4. Pochettes — req. 5.x, 6.x */}
         <EnvelopeList />

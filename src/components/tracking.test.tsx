@@ -73,8 +73,9 @@ describe.each([
   ['OverdraftSection', OverdraftSection],
   ['SavingsSection', SavingsSection],
 ])('%s : sélecteur de période', (_name, Section) => {
-  it('affiche 6 mois par défaut et change de fenêtre avec 1 / 3 / 6 / 12 mois', () => {
+  it('affiche 6 mois par défaut et change de fenêtre avec 1 / 3 / 6 / 12 mois', async () => {
     const { container } = renderApp(<Section />)
+    await waitFor(() => expect(columns(container)).toHaveLength(6))
     expect(screen.getByRole('tab', { name: '6 mois' })).toHaveAttribute('aria-selected', 'true')
     expect(columns(container)).toHaveLength(6)
 
@@ -85,8 +86,9 @@ describe.each([
     }
   })
 
-  it('le mois sélectionné est le dernier de la fenêtre et seul marqué comme sélectionné', () => {
+  it('le mois sélectionné est le dernier de la fenêtre et seul marqué comme sélectionné', async () => {
     const { container } = renderApp(<Section />)
+    await waitFor(() => expect(columns(container)).toHaveLength(6))
     const cols = columns(container)
     const selected = container.querySelectorAll('.tracking-values__col--selected')
     expect(selected).toHaveLength(1)
