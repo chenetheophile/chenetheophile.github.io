@@ -58,7 +58,8 @@ describe('Property 13: computeMonthSummary conforme au modèle de référence', 
     fc.assert(
       fc.property(arbAppState, arbYearMonth, (state, m) => {
         const s = computeMonthSummary(state, m);
-        expect(s).toEqual(reference(state, m));
+        // Fixed-expense fields are covered by Property 39 (tests/summary.fixed.property.test.ts).
+        expect(s).toMatchObject(reference(state, m));
         expect(s.previousIncome).toBe(computeMonthSummary(state, addMonths(m, -1)).income);
         expect(s.remaining).toBe(s.previousIncome - s.expenses);
       }),

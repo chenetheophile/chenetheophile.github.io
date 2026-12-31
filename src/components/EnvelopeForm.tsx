@@ -6,7 +6,10 @@
  * Mode modification : pré-remplit nom et budget, dispatch envelope/rename
  *   et/ou envelope/setBudget depuis le mois sélectionné.
  *
- * Requirements: 5.1, 5.2, 5.4, 5.5
+ * Case « Dépense fixe » : décochée à la création, pré-remplie en modification,
+ *   envelope/add avec isFixed ou envelope/setFixed si le statut change.
+ *
+ * Requirements: 5.1, 5.2, 5.4, 5.5, 19.1, 19.2, 19.3, 19.19
  */
 
 import { useEffect, useState } from 'react'
@@ -30,6 +33,7 @@ export function EnvelopeForm({ open, onClose, envelope }: EnvelopeFormProps) {
 
   const [name, setName] = useState('')
   const [budgetInput, setBudgetInput] = useState('')
+  const [isFixed, setIsFixed] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
   const [budgetError, setBudgetError] = useState<string | null>(null)
 
@@ -40,9 +44,11 @@ export function EnvelopeForm({ open, onClose, envelope }: EnvelopeFormProps) {
       setName(envelope.name)
       const budget = amountFor(envelope.versions, selectedMonth)
       setBudgetInput(budget !== undefined ? formatInput(budget) : '0,00')
+      setIsFixed(envelope.isFixed === true)
     } else {
       setName('')
       setBudgetInput('')
+      setIsFixed(false)
     }
     setNameError(null)
     setBudgetError(null)
@@ -82,8 +88,11 @@ export function EnvelopeForm({ open, onClose, envelope }: EnvelopeFormProps) {
       if (budget !== currentBudget) {
         dispatch({ type: 'envelope/setBudget', id: envelope.id, from: selectedMonth, budget })
       }
+      if (isFixed !== (envelope.isFixed === true)) {
+        dispatch({ type: 'envelope/setFixed', id: envelope.id, isFixed })
+      }
     } else {
-      dispatch({ type: 'envelope/add', name: name.trim(), startMonth: selectedMonth, budget })
+      dispatch({ type: 'envelope/add', name: name.trim(), startMonth: selectedMonth, budget, isFixed })
     }
 
     onClose()
@@ -138,6 +147,28 @@ export function EnvelopeForm({ open, onClose, envelope }: EnvelopeFormProps) {
           />
           {budgetError && <span className="field__error" role="alert">{budgetError}</span>}
         </div>
+
+        {/* Dépense fixe */}
+        {envelope?.id !== 'unclassified' && (
+          <div className="field">
+            <label className="field__checkbox" htmlFor="envelope-fixed">
+              <input
+                id="envelope-fixed"
+                type="checkbox"
+                checked={isFixed}
+                onChange={(e) => setIsFixed(e.target.checked)}
+                aria-describedby="envelope-fixed-help"
+              />
+              Dépense fixe
+            </label>
+            <span
+              id="envelope-fixed-help"
+              style={{ fontSize: 12, color: 'var(--text-secondary)' }}
+            >
+              Loyer, abonnements, assurances… Son budget est déduit des revenus avant le calcul du « Budget libre » et du « Marge restante ».
+            </span>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="form-actions">

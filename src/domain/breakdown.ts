@@ -54,7 +54,7 @@ export function breakdownSegments(
   candidates.push({
     key: 'fixedUpcoming',
     kind: 'fixedUpcoming',
-    label: 'Charges fixes à venir',
+    label: 'Charges fixes encore à payer',
     amount: summary.fixedUpcoming,
     share: 0,
   });
@@ -62,7 +62,7 @@ export function breakdownSegments(
   candidates.push({
     key: 'available',
     kind: 'available',
-    label: 'Disponible',
+    label: 'Marge restante',
     amount: Math.max(0, summary.freeRemaining),
     share: 0,
   });

@@ -1,4 +1,4 @@
-﻿// Core scalar types
+// Core scalar types
 export type Cents = number; // integer, stored as cents (e.g. 1 € = 100)
 export type YearMonth = string; // 'YYYY-MM'
 export type IsoDate = string; // 'YYYY-MM-DD'
@@ -19,6 +19,7 @@ export interface Envelope {
   endMonth?: YearMonth; // last month of existence; absent until envelope is removed
   versions: AmountVersion[];
   system?: true;
+  isFixed?: true; // marks a Pochette_Fixe; absent means not fixed
 }
 
 export interface Transaction {

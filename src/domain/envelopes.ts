@@ -19,6 +19,37 @@ export function isEnvelopeActive(e: Envelope, ym: YearMonth): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// isFixedEnvelope / partitionEnvelopes
+// ---------------------------------------------------------------------------
+
+/**
+ * True when the envelope is flagged as a fixed expense. The system
+ * 'unclassified' envelope is never fixed. Independent of the month.
+ *
+ * Requirements: 19.4
+ */
+export function isFixedEnvelope(e: Envelope): boolean {
+  return e.isFixed === true && e.id !== 'unclassified';
+}
+
+/**
+ * Splits items into fixed envelopes and the others, preserving the original
+ * order in each list.
+ *
+ * Requirements: 19.15
+ */
+export function partitionEnvelopes<T extends { envelope: Envelope }>(
+  items: T[],
+): { fixed: T[]; others: T[] } {
+  const fixed: T[] = [];
+  const others: T[] = [];
+  for (const item of items) {
+    (isFixedEnvelope(item.envelope) ? fixed : others).push(item);
+  }
+  return { fixed, others };
+}
+
+// ---------------------------------------------------------------------------
 // EnvelopeStatus
 // ---------------------------------------------------------------------------
 

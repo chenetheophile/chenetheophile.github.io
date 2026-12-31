@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Zod schema for AppState.
  * - All amounts are integers (z.number().int())
  * - Colors must match #RRGGBB
@@ -59,7 +59,17 @@ const zEnvelope = z.object({
   endMonth: zYearMonth.optional(),
   versions: z.array(zAmountVersion),
   system: z.literal(true).optional(),
-});
+  isFixed: z.literal(true).optional(),
+})
+  .superRefine((env, ctx) => {
+    if (env.id === 'unclassified' && env.isFixed === true) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['isFixed'],
+        message: 'isFixed is not allowed on the unclassified envelope',
+      });
+    }
+  });
 
 const zTransaction = z.object({
   id: z.string(),

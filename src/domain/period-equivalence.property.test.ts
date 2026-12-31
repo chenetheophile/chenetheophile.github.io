@@ -97,7 +97,7 @@ describe('Property 37: equivalence with calendar-month computation when no salar
         for (const t of state.transactions) months.add(monthOf(t.date));
         if (state.settings.initialMonth) months.add(state.settings.initialMonth);
         for (const ym of months) {
-          expect(computeMonthSummary(state, ym)).toEqual(refSummary(state, ym));
+          expect(computeMonthSummary(state, ym)).toMatchObject(refSummary(state, ym));
           expect(monthEnvelopes(state, ym)).toEqual(refEnvelopes(state, ym));
           for (const order of ['asc', 'desc'] as const) {
             expect(monthTransactions(state.transactions, ym, order)).toEqual(

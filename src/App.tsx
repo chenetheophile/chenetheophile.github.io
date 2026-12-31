@@ -22,6 +22,7 @@ import { AppProvider, useAppContext } from './state/AppContext'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 import { PeriodSelector } from './components/PeriodSelector'
 import { KpiCards } from './components/KpiCards'
+import { BudgetOverview } from './components/BudgetOverview'
 const BreakdownChart = lazy(() => import('./components/BreakdownChart').then((m) => ({ default: m.BreakdownChart })))
 import { EnvelopeList } from './components/EnvelopeList'
 import { History } from './components/History'
@@ -62,6 +63,9 @@ function AppLayout() {
       <main className="app-main">
         {/* 2. Indicateurs clés — req. 9.x, 10.x, 11.x */}
         <KpiCards onOpenSettings={() => setSettingsOpen(true)} />
+
+        {/* Vue du budget — req. 19.9–19.13 */}
+        <BudgetOverview />
 
         {/* 3. Répartition — req. 12.x */}
         <Suspense fallback={null}><BreakdownChart /></Suspense>

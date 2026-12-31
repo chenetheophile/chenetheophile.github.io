@@ -1,4 +1,5 @@
 // Feature: budget-dashboard, Property 17: Répartition proportionnelle
+// Feature: budget-dashboard, Property 43: Répartition avec charges fixes
 
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -34,9 +35,25 @@ const arbEnvelopeList = fc.array(
   { maxLength: 8 },
 );
 
+function summaryOf(overrides: Partial<MonthSummary>): MonthSummary {
+  return {
+    previousIncome: 0,
+    income: 0,
+    envelopeBudget: 0,
+    expenses: 0,
+    remaining: 0,
+    fixedBudget: 0,
+    freeBudget: 0,
+    fixedUpcoming: 0,
+    freeRemaining: 0,
+    hasFixed: false,
+    ...overrides,
+  };
+}
+
 // ---------------------------------------------------------------------------
-// Property 17: Répartition proportionnelle
-// Validates: Requirements 9.1, 9.2, 9.3
+// Property 17 / 43: Répartition proportionnelle
+// Validates: Requirements 9.1, 9.2, 9.3, 19.18
 // ---------------------------------------------------------------------------
 
 describe('Property 17: breakdownSegments – répartition proportionnelle', () => {
@@ -62,7 +79,7 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
     );
   });
 
-  it('le montant total des segments est égal à Σ spent + fixedUpcoming + max(0, freeRemaining)', () => {
+  it('le total est Σ spent + fixedUpcoming + max(0, freeRemaining)', () => {
     fc.assert(
       fc.property(arbMonthSummary, arbEnvelopeList, (summary, envelopes) => {
         const segments = breakdownSegments(summary, envelopes);
@@ -80,54 +97,47 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
     );
   });
 
+  it("le type d'un segment de pochette est 'fixed' si et seulement si la pochette est fixe", () => {
+    fc.assert(
+      fc.property(arbMonthSummary, arbEnvelopeList, (summary, envelopes) => {
+        const segments = breakdownSegments(summary, envelopes);
+        return segments
+          .filter((s) => s.kind === 'fixed' || s.kind === 'envelope')
+          .every((s) => {
+            // Names may repeat in generated data: any envelope with this name and spent matching.
+            const matches = envelopes.filter((e) => e.name === s.key && e.spent === s.amount);
+            return matches.some((e) => e.isFixed === (s.kind === 'fixed'));
+          });
+      }),
+      { numRuns: 100 },
+    );
+  });
+
   it('retourne [] lorsque la somme totale est nulle', () => {
-    // No envelopes, remaining <= 0 → total is 0
-    const zeroSummary: MonthSummary = {
-      previousIncome: 0,
-      income: 0,
-      envelopeBudget: 0,
-      expenses: 0,
-      remaining: 0,
-      fixedBudget: 0,
-      freeBudget: 0,
-      fixedUpcoming: 0,
-      freeRemaining: 0,
-      hasFixed: false,
-    };
-    const result = breakdownSegments(zeroSummary, []);
+    const result = breakdownSegments(summaryOf({}), []);
     expect(result).toHaveLength(0);
   });
 
-  it('retourne [] lorsque remaining est négatif et les enveloppes sont vides', () => {
-    const summary: MonthSummary = {
+  it('retourne [] lorsque freeRemaining est négatif et les enveloppes sont vides', () => {
+    const summary = summaryOf({
       previousIncome: 200,
-      income: 0,
-      envelopeBudget: 0,
       expenses: 300,
       remaining: -100,
-      fixedBudget: 0,
-      freeBudget: 0,
-      fixedUpcoming: 0,
       freeRemaining: -100,
-      hasFixed: false,
-    };
+    });
     const result = breakdownSegments(summary, []);
     expect(result).toHaveLength(0);
   });
 
   it("n'inclut pas de segment pour les enveloppes avec spent = 0", () => {
-    const summary: MonthSummary = {
+    const summary = summaryOf({
       previousIncome: 500,
       income: 500,
       envelopeBudget: 200,
       expenses: 100,
       remaining: 400,
-      fixedBudget: 0,
-      freeBudget: 0,
-      fixedUpcoming: 0,
       freeRemaining: 400,
-      hasFixed: false,
-    };
+    });
     const envelopes = [
       { name: 'Courses', spent: 100, isFixed: false },
       { name: 'Loisirs', spent: 0, isFixed: false },
@@ -135,6 +145,27 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
     const segments = breakdownSegments(summary, envelopes);
     expect(segments.some((s) => s.label === 'Loisirs')).toBe(false);
     expect(segments.some((s) => s.label === 'Courses')).toBe(true);
-    expect(segments.some((s) => s.label === 'Disponible')).toBe(true);
+    expect(segments.some((s) => s.label === 'Marge restante')).toBe(true);
+  });
+
+  it('produit les segments fixed, fixedUpcoming et available', () => {
+    const summary = summaryOf({
+      previousIncome: 2000,
+      expenses: 300,
+      remaining: 1700,
+      fixedUpcoming: 900,
+      freeRemaining: 800,
+      hasFixed: true,
+    });
+    const segments = breakdownSegments(summary, [
+      { name: 'Loyer', spent: 0, isFixed: true },
+      { name: 'Courses', spent: 300, isFixed: false },
+    ]);
+    expect(segments.map((s) => [s.kind, s.amount])).toEqual([
+      ['envelope', 300],
+      ['fixedUpcoming', 900],
+      ['available', 800],
+    ]);
+    expect(segments.reduce((a, s) => a + s.amount, 0)).toBe(2000);
   });
 });

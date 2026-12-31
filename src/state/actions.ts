@@ -1,7 +1,8 @@
 import type { AppState, Cents, Settings, Transaction, YearMonth } from '../domain/types';
 
 export type Action =
-  | { type: 'envelope/add'; name: string; startMonth: YearMonth; budget: Cents }
+  | { type: 'envelope/add'; name: string; startMonth: YearMonth; budget: Cents; isFixed?: boolean }
+  | { type: 'envelope/setFixed'; id: string; isFixed: boolean }
   | { type: 'envelope/rename'; id: string; name: string }
   | { type: 'envelope/setBudget'; id: string; from: YearMonth; budget: Cents }
   | { type: 'envelope/remove'; id: string; from: YearMonth }

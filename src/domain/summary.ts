@@ -1,7 +1,7 @@
 import type { AppState, Cents, YearMonth } from './types';
 import { addMonths } from './month';
 import { attachedMonth, buildPeriodIndex } from './period';
-import { isEnvelopeActive } from './envelopes';
+import { isEnvelopeActive, isFixedEnvelope, monthEnvelopes } from './envelopes';
 import { amountFor } from './versions';
 
 // ---------------------------------------------------------------------------
@@ -14,6 +14,11 @@ export interface MonthSummary {
   envelopeBudget: Cents; // Budget_Pochettes = sum of budgets of active envelopes (unclassified = 0)
   expenses: Cents;       // Dépenses_Du_Mois = sum of expense transactions in ym
   remaining: Cents;      // previousIncome − expenses
+  fixedBudget: Cents;    // Budget_Charges_Fixes : Σ budgets of active fixed envelopes (19.5)
+  freeBudget: Cents;     // Budget_Hors_Charges_Fixes : previousIncome − fixedBudget, may be negative (19.6)
+  fixedUpcoming: Cents;  // Charges_Fixes_À_Venir : Σ Restant_Pochette of active fixed envelopes (19.7)
+  freeRemaining: Cents;  // Restant_Hors_Charges_Fixes : remaining − fixedUpcoming (19.8)
+  hasFixed: boolean;     // at least one active fixed envelope (19.12)
 }
 
 // ---------------------------------------------------------------------------
@@ -76,5 +81,29 @@ export function computeMonthSummary(state: AppState, ym: YearMonth): MonthSummar
 
   const remaining = previousIncome - expenses;
 
-  return { previousIncome, income, envelopeBudget, expenses, remaining };
+  // --- fixed expenses (19.5–19.8) ---
+  let fixedBudget: Cents = 0;
+  let fixedUpcoming: Cents = 0;
+  let hasFixed = false;
+  for (const { envelope, metrics } of monthEnvelopes(state, ym)) {
+    if (!isFixedEnvelope(envelope)) continue;
+    hasFixed = true;
+    fixedBudget += metrics.budget;
+    fixedUpcoming += metrics.remaining;
+  }
+  const freeBudget = previousIncome - fixedBudget;
+  const freeRemaining = remaining - fixedUpcoming;
+
+  return {
+    previousIncome,
+    income,
+    envelopeBudget,
+    expenses,
+    remaining,
+    fixedBudget,
+    freeBudget,
+    fixedUpcoming,
+    freeRemaining,
+    hasFixed,
+  };
 }

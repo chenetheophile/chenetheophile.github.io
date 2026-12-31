@@ -1267,3 +1267,56 @@ label:not([class]) {
 .help-guide__section[open] > summary {
   margin-bottom: 6px;
 }
+/* ---- Dépenses fixes ----------------------------------------- */
+:root {
+  --accent-soft: #BFE9E4;
+  --color-fixed: #6B7FA3;
+  --color-fixed-soft: #E3E8F1;
+}
+.envelope-list__group-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+.envelope-list__group-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.envelope-list__group-total {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-fixed, #5B7DB1);
+}
+.envelope-card--fixed {
+  border-left: 4px solid var(--color-fixed, #5B7DB1);
+}
+.envelope-card__badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-fixed, #5B7DB1);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---- Vue du budget ------------------------------------------ */
+.budget-overview { padding: 12px 16px; margin: 0; }
+.budget-overview__title { margin: 0 0 8px; font-size: 1rem; }
+.budget-overview__row { margin-bottom: 8px; }
+.budget-overview__head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.875rem; }
+.budget-overview__amount { font-weight: 600; white-space: nowrap; }
+.budget-overview__amount.money--negative { color: var(--color-negative); }
+.budget-overview__track { position: relative; height: 8px; border-radius: 4px; background: var(--color-fixed-soft); overflow: hidden; margin-top: 2px; }
+.budget-overview__bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.budget-overview__alert { margin: 4px 0 0; font-size: 0.875rem; }
+.kpi-hint { display: block; margin-top: 2px; font-size: 0.75rem; line-height: 1.2; }
+.budget-overview__scale { margin: 0 0 8px; font-size: 0.75rem; }
+.budget-overview__label { display: flex; flex-direction: column; }
+.budget-overview__hint { font-size: 0.75rem; }
+
+.budget-overview__paid { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: rgba(0, 0, 0, 0.35); }

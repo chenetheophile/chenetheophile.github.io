@@ -74,15 +74,15 @@ export function HelpGuide() {
                 c'est donc la base de votre budget.
               </li>
               <li>
-                <strong>Budget des pochettes :</strong> la somme des budgets de vos pochettes actives.
+                <strong>Total des budgets de pochettes :</strong> la somme des budgets de vos pochettes actives (ce que vous avez alloué, pas ce qu'il vous reste).
               </li>
               <li>
-                <strong>Budget restant :</strong> revenus du mois précédent moins dépenses du mois (de sa
-                période).
+                <strong>Marge restante :</strong> revenus du mois précédent moins dépenses du mois (de sa
+                période), moins ce qu'il reste à payer dans les pochettes fixes. Sans pochette fixe, c'est
+                simplement revenus moins dépenses.
               </li>
               <li>
-                <strong>Budget par jour :</strong> affiché seulement pour le mois en cours. Le budget
-                restant est divisé par les jours restants, aujourd'hui compris, et arrondi au centime
+                <strong>Plafond par jour :</strong> affiché seulement pour le mois en cours. La marge restante est divisée par les jours restants, aujourd'hui compris, et arrondi au centime
                 inférieur. S'il est épuisé, « Budget épuisé » s'affiche.
               </li>
               <li>
@@ -133,24 +133,25 @@ export function HelpGuide() {
                 dépense fixe.
               </li>
               <li>
-                <strong>Budget hors charges fixes :</strong> revenus du mois précédent moins le total des
-                budgets des pochettes fixes. C'est ce que vous pouvez dépenser librement. Si les charges
+                <strong>Budget libre :</strong> revenus du mois précédent moins le total des budgets des
+                pochettes fixes. C'est la part du mois qui n'est pas réservée aux charges fixes. Si les charges
                 fixes dépassent les revenus, le montant passe en rouge.
               </li>
               <li>
-                <strong>Restant hors charges fixes :</strong> budget restant moins ce qu'il reste à
-                dépenser dans les pochettes fixes (budget moins dépensé, jamais négatif).
+                <strong>Marge restante :</strong> revenus du mois précédent moins toutes les dépenses du mois,
+                moins ce qu'il reste à payer dans les pochettes fixes (budget moins dépensé, jamais
+                négatif). C'est le chiffre qui sert à calculer le Plafond par jour.
               </li>
               <li>
                 <strong>Vue du budget :</strong> quand le mois compte au moins une pochette fixe, une
-                carte affiche quatre barres proportionnelles aux revenus du mois précédent : revenus,
-                charges fixes, budget hors charges fixes (à la suite des charges fixes) et restant hors
-                charges fixes (à l'intérieur du budget hors charges fixes, alignée à droite).
+                carte affiche trois barres proportionnelles aux revenus du mois précédent (barre pleine =
+                tous les revenus) : charges fixes prévues, budget libre (à la suite des charges fixes) et
+                marge restante (à l'intérieur du budget libre, alignée à droite).
               </li>
               <li>
-                <strong>Budget par jour :</strong> pour le mois en cours, il est calculé hors charges
-                fixes et la mention « hors charges fixes » s'affiche dessous. Sans pochette fixe, rien ne
-                change.
+                <strong>Plafond par jour :</strong> pour le mois en cours, il vaut la marge restante divisée par
+                les jours restants. La carte rappelle ce montant et indique que les charges fixes sont déjà
+                déduites.
               </li>
             </ul>
           </HelpSection>

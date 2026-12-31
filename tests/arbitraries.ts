@@ -93,34 +93,44 @@ const arbId: fc.Arbitrary<string> = fc.uuid();
  * - `versions` are non-empty and sorted by `from` >= `startMonth`
  * - `endMonth` is optional; when present it is >= startMonth
  */
-export const arbEnvelope: fc.Arbitrary<Envelope> = arbYearMonth.chain(
-  (startMonth) =>
-    fc.record({
-      id: fc.uuid(),
-      name: arbLabel,
-      startMonth: fc.constant(startMonth),
-      endMonth: fc.option(
-        arbYearMonth.filter((ym) => ym >= startMonth),
-        { nil: undefined },
-      ),
-      versions: fc
-        .uniqueArray(
+function buildArbEnvelope(withFixed: boolean): fc.Arbitrary<Envelope> {
+  return arbYearMonth
+    .chain((startMonth) =>
+      fc.record({
+        id: fc.uuid(),
+        name: arbLabel,
+        startMonth: fc.constant(startMonth),
+        endMonth: fc.option(
           arbYearMonth.filter((ym) => ym >= startMonth),
-          { minLength: 1, maxLength: 5 },
-        )
-        .chain((froms) => {
-          const sorted = [...froms].sort();
-          return fc
-            .array(arbCents, {
-              minLength: sorted.length,
-              maxLength: sorted.length,
-            })
-            .map((amounts) =>
-              sorted.map((from, i) => ({ from, amount: amounts[i] })),
-            );
-        }),
-    }),
-);
+          { nil: undefined },
+        ),
+        versions: fc
+          .uniqueArray(
+            arbYearMonth.filter((ym) => ym >= startMonth),
+            { minLength: 1, maxLength: 5 },
+          )
+          .chain((froms) => {
+            const sorted = [...froms].sort();
+            return fc
+              .array(arbCents, {
+                minLength: sorted.length,
+                maxLength: sorted.length,
+              })
+              .map((amounts) =>
+                sorted.map((from, i) => ({ from, amount: amounts[i] })),
+              );
+          }),
+        fixed: withFixed ? fc.boolean() : fc.constant(false),
+      }),
+    )
+    .map(({ fixed, ...env }): Envelope => (fixed ? { ...env, isFixed: true as const } : env));
+}
+
+/** Envelope; some carry `isFixed: true` (key absent otherwise). */
+export const arbEnvelope: fc.Arbitrary<Envelope> = buildArbEnvelope(true);
+
+/** Envelope with no `isFixed` mark (legacy data). */
+export const arbEnvelopeNoFixed: fc.Arbitrary<Envelope> = buildArbEnvelope(false);
 
 /**
  * Generates a valid Transaction.
@@ -221,11 +231,11 @@ export const arbSettings: fc.Arbitrary<Settings> = fc
  * - income transactions have no envelopeId
  * - amounts are positive integers (Cents)
  */
-function buildArbAppState(withSalary: boolean): fc.Arbitrary<AppState> {
+function buildArbAppState(withSalary: boolean, withFixed = true): fc.Arbitrary<AppState> {
   return fc
   .record({
     settings: arbSettings,
-    envelopes: fc.array(arbEnvelope, { maxLength: 5 }),
+    envelopes: fc.array(withFixed ? arbEnvelope : arbEnvelopeNoFixed, { maxLength: 5 }),
   })
   .chain(({ settings, envelopes }) => {
     // Build transactions coherently: expenses only reference envelopes active at their date's month
@@ -284,6 +294,9 @@ export const arbAppState: fc.Arbitrary<AppState> = buildArbAppState(true);
 
 /** Coherent AppState (v2) with no `isSalary` mark anywhere (legacy data). */
 export const arbAppStateNoSalary: fc.Arbitrary<AppState> = buildArbAppState(false);
+
+/** Coherent AppState (v2) with no `isFixed` mark on any envelope (legacy data). */
+export const arbAppStateNoFixed: fc.Arbitrary<AppState> = buildArbAppState(true, false);
 
 // ---------------------------------------------------------------------------
 // V1 arbitraries (for migration tests)

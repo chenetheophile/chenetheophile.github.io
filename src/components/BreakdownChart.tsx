@@ -5,10 +5,11 @@
  * graphique listant pour chaque segment son libellé, son montant en euros
  * et son pourcentage arrondi.
  *
- * Segments : une enveloppe = un segment (dépensé) + « Disponible ».
- * Aucun segment de charges fixes.
+ * Segments : une pochette = un segment (dépensé ; pochettes fixes en
+ * bleu-gris --color-fixed), « Charges fixes encore à payer » (kind fixedUpcoming,
+ * bleu-gris clair --color-fixed-soft) et « Marge restante » (kind available).
  *
- * Requirements: 9.1, 9.4, 9.5
+ * Requirements: 9.1, 9.4, 9.5, 19.17, 19.18
  */
 
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
@@ -35,6 +36,14 @@ const PALETTE = [
 
 function colorFor(index: number): string {
   return PALETTE[index % PALETTE.length];
+}
+
+/** Couleur d'un segment : charges fixes en bleu-gris, les autres cyclent la palette. */
+function segmentColor(kind: string, index: number): string {
+  if (kind === 'fixed') return 'var(--color-fixed, #5B7DB1)';
+  if (kind === 'fixedUpcoming') return 'var(--color-fixed-soft, #C9D6EA)';
+  if (kind === 'available') return 'var(--accent-soft, #BDE8E3)';
+  return colorFor(index);
 }
 
 // ---------------------------------------------------------------------------
@@ -83,7 +92,7 @@ export function BreakdownChart() {
                 isAnimationActive={false}
               >
                 {segments.map((seg, i) => (
-                  <Cell key={seg.key} fill={colorFor(i)} />
+                  <Cell key={seg.key} fill={segmentColor(seg.kind, i)} />
                 ))}
               </Pie>
               <Tooltip
@@ -125,7 +134,7 @@ export function BreakdownChart() {
                     width: 12,
                     height: 12,
                     borderRadius: '50%',
-                    backgroundColor: colorFor(i),
+                    backgroundColor: segmentColor(seg.kind, i),
                   }}
                 />
 

@@ -83,7 +83,22 @@ export function appReducer(state: AppState, action: Action, gen: IdGen): AppStat
         startMonth,
         versions: [{ from: startMonth, amount: budget }],
       };
+      if (action.isFixed === true) newEnvelope.isFixed = true;
       return { ...state, envelopes: [...state.envelopes, newEnvelope] };
+    }
+
+    case 'envelope/setFixed': {
+      if (action.id === 'unclassified') return state;
+      return {
+        ...state,
+        envelopes: state.envelopes.map((e) => {
+          if (e.id !== action.id) return e;
+          if (action.isFixed) return { ...e, isFixed: true as const };
+          const { isFixed: _removed, ...rest } = e;
+          void _removed;
+          return rest;
+        }),
+      };
     }
 
     case 'envelope/rename': {

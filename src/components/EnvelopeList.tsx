@@ -1,4 +1,4 @@
-﻿/**
+/**
  * EnvelopeList – liste des pochettes du mois sélectionné.
  *
  * - Utilise useEnvelopes() pour obtenir les pochettes du mois.
@@ -11,7 +11,9 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { useAppContext, useEnvelopes } from '../state/AppContext'
+import { useAppContext, useEnvelopes, useSummary } from '../state/AppContext'
+import { partitionEnvelopes } from '../domain/envelopes'
+import { Money } from './ui/Money'
 import { EnvelopeCard } from './EnvelopeCard'
 import { EnvelopeForm } from './EnvelopeForm'
 import type { Envelope } from '../domain/types'
@@ -19,6 +21,7 @@ import type { Envelope } from '../domain/types'
 export function EnvelopeList() {
   const { state, dispatch, selectedMonth } = useAppContext()
   const envelopes = useEnvelopes()
+  const summary = useSummary()
 
   const [formOpen, setFormOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Envelope | undefined>(undefined)
@@ -52,6 +55,20 @@ export function EnvelopeList() {
     dispatch({ type: 'envelope/remove', id, from: selectedMonth })
   }
 
+  const { fixed, others } = partitionEnvelopes(envelopes)
+
+  function renderCard({ envelope, metrics }: (typeof envelopes)[number]) {
+    return (
+      <EnvelopeCard
+        key={envelope.id}
+        envelope={envelope}
+        metrics={metrics}
+        onEdit={openEdit}
+        onDelete={handleDelete}
+      />
+    )
+  }
+
   return (
     <section ref={rootRef} className="envelope-list" aria-label="Pochettes budgétaires">
       <div className="envelope-list__header">
@@ -70,18 +87,20 @@ export function EnvelopeList() {
         <p className="envelope-list__empty text-secondary">
           Aucune pochette pour ce mois. Ajoutez-en une pour suivre vos dépenses.
         </p>
+      ) : summary.hasFixed ? (
+        <>
+          <div className="envelope-list__group-header">
+            <h3 className="envelope-list__group-title">Charges fixes</h3>
+            <Money value={summary.fixedBudget} className="envelope-list__group-total" />
+          </div>
+          <div className="envelope-list__cards">{fixed.map(renderCard)}</div>
+          <div className="envelope-list__group-header">
+            <h3 className="envelope-list__group-title">Autres pochettes</h3>
+          </div>
+          <div className="envelope-list__cards">{others.map(renderCard)}</div>
+        </>
       ) : (
-        <div className="envelope-list__cards">
-          {envelopes.map(({ envelope, metrics }) => (
-            <EnvelopeCard
-              key={envelope.id}
-              envelope={envelope}
-              metrics={metrics}
-              onEdit={openEdit}
-              onDelete={handleDelete}
-            />
-          ))}
-        </div>
+        <div className="envelope-list__cards">{envelopes.map(renderCard)}</div>
       )}
 
       <EnvelopeForm
