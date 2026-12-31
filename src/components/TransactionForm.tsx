@@ -283,7 +283,7 @@ export function TransactionForm({ open, onClose, transaction }: TransactionFormP
             </label>
             {secondSalary && (
               <span className="field__warning" role="status">
-                Un autre salaire existe déjà ce mois-ci : un seul salaire par mois est retenu (le plus ancien).
+                Un autre salaire existe déjà ce mois civil : un seul salaire par mois civil est retenu (le plus ancien).
               </span>
             )}
           </div>

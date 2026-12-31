@@ -9,7 +9,7 @@ interface PeriodTabsProps {
 
 export function PeriodTabs({ value, onChange }: PeriodTabsProps) {
   return (
-    <div className="period-tabs" role="tablist" aria-label="Période">
+    <div className="period-tabs" role="tablist" aria-label="Nombre de mois affichés">
       {OPTIONS.map((n) => (
         <button
           key={n}

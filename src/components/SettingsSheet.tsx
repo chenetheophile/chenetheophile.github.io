@@ -16,6 +16,7 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { Sheet } from './ui/Sheet';
+import { HelpGuide } from './HelpGuide';
 import { ConfirmDialog } from './ui/ConfirmDialog';
 import { useAppContext } from '../state/AppContext';
 import { validateThresholds, validateInitialPair, DEFAULT_SETTINGS } from '../domain/settings';
@@ -178,6 +179,7 @@ export function SettingsSheet({ open, onClose }: SettingsSheetProps) {
     <>
       <Sheet open={open} title="Paramètres" onClose={onClose}>
         <div className="settings-sheet">
+          <HelpGuide />
 
           {/* ---- Seuils ---- */}
           <section className="settings-section">

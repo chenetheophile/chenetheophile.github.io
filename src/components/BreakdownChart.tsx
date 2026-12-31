@@ -66,7 +66,7 @@ export function BreakdownChart() {
             margin: '32px 0',
           }}
         >
-          Aucune donnée disponible pour ce mois
+          Aucune donnée disponible pour cette période
         </p>
       ) : (
         <>

@@ -1191,3 +1191,79 @@ label:not([class]) {
   background: #eeebf1;
   color: var(--text-secondary);
 }
+
+/* ---- Espacement entre les blocs de la page ------------------ */
+.app-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 16px 16px;
+}
+/* Les sections gèrent leur marge via .app-main : on retire leur padding propre */
+.app-main > section {
+  padding: 0;
+}
+
+/* ---- Aide « Comment ça marche ? » ---------------------------- */
+.help-guide__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.help-guide__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.help-guide__content {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.help-guide__content h4 {
+  margin: 12px 0 2px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.help-guide__content p {
+  margin: 0;
+}
+.help-guide__content ul {
+  margin: 12px 0 0;
+  padding-left: 18px;
+}
+.help-guide__content li {
+  margin-bottom: 6px;
+}
+.help-guide__content p + p {
+  margin-top: 8px;
+}
+.help-guide__section {
+  margin-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  padding-top: 8px;
+}
+.help-guide__section > summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.help-guide__section[open] > summary {
+  margin-bottom: 6px;
+}

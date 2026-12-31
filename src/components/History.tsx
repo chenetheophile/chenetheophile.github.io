@@ -142,7 +142,7 @@ export function History() {
         <Card className="history__card">
           <h2 className="history__title">Historique</h2>
           <p className="history__empty text-secondary">
-            Aucune transaction ce mois-ci. Ajoutez votre première dépense&nbsp;!
+            Aucune transaction sur cette période. Ajoutez votre première dépense&nbsp;!
           </p>
         </Card>
       </section>
