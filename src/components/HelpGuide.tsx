@@ -124,6 +124,37 @@ export function HelpGuide() {
             </ul>
           </HelpSection>
 
+          <HelpSection title="Dépenses fixes">
+            <ul>
+              <li>
+                <strong>Case « Dépense fixe » :</strong> cochez-la dans le formulaire d'une pochette
+                (loyer, abonnements…) pour la déclarer comme charge fixe. Elle est décochée par défaut et
+                s'applique à tous les mois où la pochette est active. « Non classé » n'est jamais une
+                dépense fixe.
+              </li>
+              <li>
+                <strong>Budget hors charges fixes :</strong> revenus du mois précédent moins le total des
+                budgets des pochettes fixes. C'est ce que vous pouvez dépenser librement. Si les charges
+                fixes dépassent les revenus, le montant passe en rouge.
+              </li>
+              <li>
+                <strong>Restant hors charges fixes :</strong> budget restant moins ce qu'il reste à
+                dépenser dans les pochettes fixes (budget moins dépensé, jamais négatif).
+              </li>
+              <li>
+                <strong>Vue du budget :</strong> quand le mois compte au moins une pochette fixe, une
+                carte affiche quatre barres proportionnelles aux revenus du mois précédent : revenus,
+                charges fixes, budget hors charges fixes (à la suite des charges fixes) et restant hors
+                charges fixes (à l'intérieur du budget hors charges fixes, alignée à droite).
+              </li>
+              <li>
+                <strong>Budget par jour :</strong> pour le mois en cours, il est calculé hors charges
+                fixes et la mention « hors charges fixes » s'affiche dessous. Sans pochette fixe, rien ne
+                change.
+              </li>
+            </ul>
+          </HelpSection>
+
           <HelpSection title="Découvert et épargne">
             <ul>
               <li>

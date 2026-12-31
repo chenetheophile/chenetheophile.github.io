@@ -17,6 +17,11 @@ const arbMonthSummary: fc.Arbitrary<MonthSummary> = fc.record({
   envelopeBudget: fc.integer({ min: 0, max: 100_000_000 }),
   expenses: fc.integer({ min: 0, max: 100_000_000 }),
   remaining: fc.integer({ min: -100_000_000, max: 100_000_000 }),
+  fixedBudget: fc.integer({ min: 0, max: 100_000_000 }),
+  freeBudget: fc.integer({ min: -100_000_000, max: 100_000_000 }),
+  fixedUpcoming: fc.integer({ min: 0, max: 100_000_000 }),
+  freeRemaining: fc.integer({ min: -100_000_000, max: 100_000_000 }),
+  hasFixed: fc.boolean(),
 });
 
 /** Generates a list of envelope summaries with positive spent amounts. */
@@ -24,6 +29,7 @@ const arbEnvelopeList = fc.array(
   fc.record({
     name: fc.string({ minLength: 1, maxLength: 20 }).filter((s) => s.trim().length > 0),
     spent: arbCents,
+    isFixed: fc.boolean(),
   }),
   { maxLength: 8 },
 );
@@ -56,7 +62,7 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
     );
   });
 
-  it('le montant total des segments est égal à Σ spent + max(0, remaining)', () => {
+  it('le montant total des segments est égal à Σ spent + fixedUpcoming + max(0, freeRemaining)', () => {
     fc.assert(
       fc.property(arbMonthSummary, arbEnvelopeList, (summary, envelopes) => {
         const segments = breakdownSegments(summary, envelopes);
@@ -64,7 +70,8 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
 
         const expectedTotal =
           envelopes.reduce((acc, e) => acc + e.spent, 0) +
-          Math.max(0, summary.remaining);
+          summary.fixedUpcoming +
+          Math.max(0, summary.freeRemaining);
 
         const actualTotal = segments.reduce((acc, s) => acc + s.amount, 0);
         return actualTotal === expectedTotal;
@@ -81,6 +88,11 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
       envelopeBudget: 0,
       expenses: 0,
       remaining: 0,
+      fixedBudget: 0,
+      freeBudget: 0,
+      fixedUpcoming: 0,
+      freeRemaining: 0,
+      hasFixed: false,
     };
     const result = breakdownSegments(zeroSummary, []);
     expect(result).toHaveLength(0);
@@ -93,6 +105,11 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
       envelopeBudget: 0,
       expenses: 300,
       remaining: -100,
+      fixedBudget: 0,
+      freeBudget: 0,
+      fixedUpcoming: 0,
+      freeRemaining: -100,
+      hasFixed: false,
     };
     const result = breakdownSegments(summary, []);
     expect(result).toHaveLength(0);
@@ -105,10 +122,15 @@ describe('Property 17: breakdownSegments – répartition proportionnelle', () =
       envelopeBudget: 200,
       expenses: 100,
       remaining: 400,
+      fixedBudget: 0,
+      freeBudget: 0,
+      fixedUpcoming: 0,
+      freeRemaining: 400,
+      hasFixed: false,
     };
     const envelopes = [
-      { name: 'Courses', spent: 100 },
-      { name: 'Loisirs', spent: 0 },
+      { name: 'Courses', spent: 100, isFixed: false },
+      { name: 'Loisirs', spent: 0, isFixed: false },
     ];
     const segments = breakdownSegments(summary, envelopes);
     expect(segments.some((s) => s.label === 'Loisirs')).toBe(false);

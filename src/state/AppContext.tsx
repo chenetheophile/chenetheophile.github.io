@@ -1,4 +1,4 @@
-﻿/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect, react-refresh/only-export-components */
+/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect, react-refresh/only-export-components */
 /**
  * AppContext — central React state provider.
  *
@@ -28,7 +28,7 @@ import type { Action } from './actions';
 
 // Domain selectors (imported statically for ESM compatibility)
 import { computeMonthSummary } from '../domain/summary';
-import { monthEnvelopes } from '../domain/envelopes';
+import { isFixedEnvelope, monthEnvelopes } from '../domain/envelopes';
 import { computeBalanceChain, balancesFor, type MonthBalances } from '../domain/chain';
 import { monthTransactions } from '../domain/history';
 import { breakdownSegments } from '../domain/breakdown';
@@ -203,6 +203,7 @@ export function useBreakdown() {
       envelopes.map(({ envelope, metrics }) => ({
         name: envelope.name,
         spent: metrics.spent,
+        isFixed: isFixedEnvelope(envelope),
       })),
     );
   }, [state, selectedMonth]);
@@ -214,7 +215,7 @@ export function useDailyBudget() {
   return useMemo(() => {
     const summary = computeMonthSummary(state, selectedMonth);
     const end = periodEnd(currentMonth(today, periodIndex), periodIndex);
-    return dailyBudget(summary.remaining, today, end);
+    return dailyBudget(summary.freeRemaining, today, end);
   }, [state, selectedMonth, today, periodIndex]);
 }
 
